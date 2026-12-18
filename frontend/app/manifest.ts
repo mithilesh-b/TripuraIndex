@@ -1,0 +1,1 @@
+import type {MetadataRoute} from 'next'; export default function manifest():MetadataRoute.Manifest{return {name:'Tripura Index',short_name:'Tripura Index',description:'Your Gateway to Tripura.',start_url:'/',display:'standalone',background_color:'#FAFBFB',theme_color:'#0B1F2A',icons:[{src:'/icon.svg',sizes:'any',type:'image/svg+xml'}]}}

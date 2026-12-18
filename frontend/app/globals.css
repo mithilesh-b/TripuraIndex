@@ -1,0 +1,16 @@
+@tailwind base;@tailwind components;@tailwind utilities;
+:root{--bg:#FAFBFB;--fg:#17212B}
+.dark{--bg:#08161E;--fg:#E8EEF2;background:#08161E}
+body{background:var(--bg);color:var(--fg);font-family:Inter,system-ui,sans-serif}
+h1,h2,h3{font-family:"Plus Jakarta Sans",Inter,sans-serif}
+.lang-bn body,.lang-bn{font-family:"Hind Siliguri","Noto Sans Bengali",Inter,sans-serif}
+.container-x{max-width:1240px;margin:0 auto;padding-left:20px;padding-right:20px}
+.card{background:white;border:1px solid #E3E8EA;border-radius:16px;box-shadow:0 1px 2px rgba(11,31,42,.05)}
+.dark .card{background:#0E2633;border-color:#1D3A49;color:#E8EEF2}
+.btn{display:inline-flex;align-items:center;gap:8px;border-radius:999px;padding:10px 18px;font-weight:600;background:#0B1F2A;color:white}
+.btn-teal{background:#1E8E86}
+.input{width:100%;border:1px solid #D8E1E5;border-radius:10px;padding:10px 12px;background:white;color:#17212B}
+.leaflet-container{height:100%;width:100%}
+:focus-visible{outline:2px solid #1E8E86;outline-offset:2px;border-radius:6px}
+html{scroll-behavior:smooth}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}

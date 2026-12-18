@@ -1,0 +1,1 @@
+/** @type {import('next').NextConfig} */ module.exports={reactStrictMode:true,images:{remotePatterns:[{protocol:'https',hostname:'**'}]},async redirects(){return[{source:'/restaurants/:path*',destination:'/districts',permanent:true},{source:'/restaurant/:path*',destination:'/districts',permanent:true},{source:'/business/:path*',destination:'/districts',permanent:true}]}}

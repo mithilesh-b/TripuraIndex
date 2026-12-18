@@ -1,0 +1,1 @@
+import {siteUrl} from '@/lib/api'; export default function robots(){ return {rules:[{userAgent:'*',allow:'/',disallow:['/admin','/account','/login','/register','/search?']}],sitemap:`${siteUrl}/sitemap.xml`,host:siteUrl} }

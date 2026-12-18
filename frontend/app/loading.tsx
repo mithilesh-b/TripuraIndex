@@ -1,0 +1,1 @@
+import {LogoLockup} from '@/components/Logo'; export default function Loading(){return <div className="container-x py-20 flex flex-col items-center gap-4"><LogoLockup height={150}/><p className="text-muted">Your Gateway to Tripura.</p></div>}
