@@ -64,7 +64,7 @@ export default function Chrome({ lang, children }: { lang: Lang; children: React
   return (
     <div>
       <header className="site-header sticky top-0 z-50">
-        <div className="container-x flex h-16 items-center justify-between gap-2 md:h-20 md:gap-4 lg:gap-8">
+        <div className="container-x flex h-14 items-center justify-between gap-2 md:h-16 md:gap-4 lg:gap-8">
           <Link href="/" className="flex shrink-0 items-center gap-1.5 md:gap-3" aria-label="Tripura Index home">
             <LogoMark height={44} className="hidden h-7 w-auto min-[360px]:block sm:h-9 md:h-11" light={dark} />
             <span className="text-[17px] font-bold leading-none tracking-tight sm:text-2xl md:text-[28px]">
@@ -96,7 +96,7 @@ export default function Chrome({ lang, children }: { lang: Lang; children: React
           <nav aria-label="Primary" className="container-x flex items-center gap-5 whitespace-nowrap text-[13px] font-medium xl:gap-7 xl:text-sm">
             {links.map(([label, href]) => (
               <Link key={href} href={href} aria-current={isActive(href) ? 'page' : undefined}
-                className="site-nav-link border-transparent pb-3 pt-3.5">
+                className="site-nav-link border-transparent py-2">
                 {label}
               </Link>
             ))}

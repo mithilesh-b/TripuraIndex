@@ -74,7 +74,7 @@ Use one `h1` for the page, `h2` for sections and `h3` for items. The [shared hom
 
 ## Layout and spacing
 
-- Center pages with `.container-x`. Its 1240px maximum width includes 20px padding on each side, leaving up to 1200px for content.
+- Center pages with `.container-x`. Its 1360px maximum width includes 16px padding on each side, leaving up to 1328px for content. The shared header is 56px tall on mobile and 64px on desktop, with compact 36px desktop navigation links.
 - The header wordmark stays visible at all widths. The logo mark beside it appears at 360px with a height of 28px, grows to 36px at 640px and reaches 44px at 768px.
 - Separate [homepage sections](../frontend/app/page.tsx) by 40px, increasing to 48px at 768px. Use 32px between stacked lead and recruitment panels.
 - Align the section title and its action on the baseline. Leave 10px above a 2px rule in the current text color. Use 1px `--rule` dividers between list rows and 14–16px vertical padding per row.
