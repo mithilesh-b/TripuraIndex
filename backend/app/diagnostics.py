@@ -12,9 +12,15 @@ def build_diagnostics(db,app_routes=None):
  routes={getattr(r,"path","") for r in (app_routes or [])}
  need=["/api/auth/google/login","/api/auth/google/callback","/api/auth/apple/login","/api/auth/apple/callback","/api/auth/login","/api/auth/register"]
  add("Backend authentication routes","PASS" if all(x in routes for x in need) else "FAIL",", ".join(x for x in need if x not in routes) or "all present")
- add("Google Client ID","Configured" if _bool_env("GOOGLE_CLIENT_ID","NEXT_PUBLIC_GOOGLE_CLIENT_ID") else "Missing","GOOGLE_CLIENT_ID")
- add("Google Client Secret","Configured" if _bool_env("GOOGLE_CLIENT_SECRET") else "Missing","GOOGLE_CLIENT_SECRET (backend only, never expose)")
- add("Google callback URL","Configured" if os.getenv("GOOGLE_CALLBACK_URL") else "Missing","GOOGLE_CALLBACK_URL — must exactly match the redirect URI registered in Google Cloud"+("" if os.getenv("GOOGLE_CALLBACK_URL") else "; currently derived from request host (localhost dev only)"))
+ from .google_auth import mode
+ if mode()=='neon':
+  add('Google sign-in method','Configured','Neon Auth hosted Google flow; provider credentials are managed in Neon')
+  add('Neon Auth URL','Configured','NEON_AUTH_BASE_URL; public signing keys validate exchanged sessions')
+ else:
+  add('Google sign-in method','Configured','Direct Google OAuth; provider credentials remain backend-only')
+  add("Google Client ID","Configured" if _bool_env("GOOGLE_CLIENT_ID","NEXT_PUBLIC_GOOGLE_CLIENT_ID") else "Missing","GOOGLE_CLIENT_ID")
+  add("Google Client Secret","Configured" if _bool_env("GOOGLE_CLIENT_SECRET") else "Missing","GOOGLE_CLIENT_SECRET (backend only, never expose)")
+  add("Google callback URL","Configured" if os.getenv("GOOGLE_CALLBACK_URL") else "Missing","GOOGLE_CALLBACK_URL — must exactly match the redirect URI registered in Google Cloud"+("" if os.getenv("GOOGLE_CALLBACK_URL") else "; currently derived from request host (localhost dev only)"))
  add("Apple Services ID","Configured" if _bool_env("APPLE_CLIENT_ID","NEXT_PUBLIC_APPLE_CLIENT_ID") else "Missing","APPLE_CLIENT_ID (Services ID)")
  add("Apple Team ID","Configured" if _bool_env("APPLE_TEAM_ID") else "Missing","APPLE_TEAM_ID")
  add("Apple Key ID","Configured" if _bool_env("APPLE_KEY_ID") else "Missing","APPLE_KEY_ID")

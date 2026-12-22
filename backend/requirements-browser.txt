@@ -1,0 +1,3 @@
+-r requirements.txt
+# Optional: only needed for sources whose public listings require JavaScript.
+playwright>=1.49,<2

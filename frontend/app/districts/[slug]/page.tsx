@@ -1,30 +1,85 @@
-import {api,fmtDate,siteUrl} from '@/lib/api'; import {NewsCard,JobCard,AdCard,Empty,Crumb,JsonLd} from '@/components/Cards'; import Link from 'next/link'; import {notFound} from 'next/navigation'; import {cookies} from 'next/headers'; import DistrictMap from '@/components/DistrictMap'; import type {Metadata} from 'next';
-export const dynamic='force-dynamic';
-export async function generateMetadata({params}:any):Promise<Metadata>{ const dash=await api(`/api/districts/${params.slug}/dashboard`); if(!dash) return {title:'District | Tripura Index'}; const d=dash.district; return {title:`${d.name} District — News, Jobs & Updates`,description:`Latest verified news, government and private jobs, education updates and advertisements from ${d.name}, Tripura. HQ ${d.headquarters}.`,alternates:{canonical:`${siteUrl}/districts/${d.slug}`,languages:{en:`${siteUrl}/districts/${d.slug}`,bn:`${siteUrl}/districts/${d.slug}?lang=bn`}}} }
-export default async function Page({params,searchParams}:any){ const lang=cookies().get('ti_lang')?.value==='bn'?'bn':'en'; const qs=new URLSearchParams(searchParams||{}); const dash=await api(`/api/districts/${params.slug}/dashboard?${qs}`); if(!dash) notFound(); const d=dash.district, st=dash.stats;
- const bn=lang==='bn';
- return <div className="container-x py-10"><JsonLd data={{"@context":"https://schema.org","@type":"AdministrativeArea",name:d.name,containedInPlace:{"@type":"State",name:"Tripura"},url:`${siteUrl}/districts/${d.slug}`}}/><JsonLd data={{"@context":"https://schema.org","@type":"BreadcrumbList",itemListElement:[{"@type":"ListItem",position:1,name:"Home",item:siteUrl},{"@type":"ListItem",position:2,name:"Districts",item:`${siteUrl}/districts`},{"@type":"ListItem",position:3,name:d.name,item:`${siteUrl}/districts/${d.slug}`}]}}/>
- <Crumb items={[{label:bn?'হোম':'Home',href:'/'},{label:bn?'জেলা':'Districts',href:'/districts'},{label:bn?d.name_bn:d.name}]}/>
- <div className="grid lg:grid-cols-[1fr_380px] gap-8">
- <div>
- <h1 className="text-4xl md:text-5xl font-extrabold">{bn?d.name_bn:d.name}</h1><p className="text-muted mt-2">{bn?'সদর দপ্তর':'Headquarters'}: <b>{d.headquarters}</b> {d.official_website&&<>· <a className="text-secondary" href={d.official_website} target="_blank" rel="noopener">{bn?'অফিসিয়াল ওয়েবসাইট':'Official district website'} ↗</a></>}</p>
- {d.description&&<p className="mt-3 leading-relaxed">{d.description}</p>}
- <p className="text-xs text-muted mt-2">{bn?'সর্বশেষ আপডেট':'Last updated'}: {fmtDate(dash.updated_at)}</p>
- <p className="text-lg mt-4 max-w-3xl"><b>{bn?'সরাসরি উত্তর:':'Direct answer:'}</b> {bn?`${d.name_bn} জেলায় বর্তমানে ${st.active_jobs}টি সক্রিয় বিজ্ঞপ্তি ও ${st.news}টি সাম্প্রতিক খবর প্রকাশিত আছে (যাচাইকৃত ডাটাবেস অনুযায়ী)।`:`${d.name} currently has ${st.active_jobs} published vacancies and ${st.news} recent news articles in the verified database.`}</p>
- <div className="grid grid-cols-2 md:grid-cols-5 gap-3 mt-6">{[[bn?'সক্রিয় চাকরি':'Active vacancies',st.active_jobs],[bn?'সাম্প্রতিক খবর':'Recent news',st.news],[bn?'আসন্ন ডেডলাইন':'Upcoming deadlines',st.upcoming_deadlines],[bn?'ঘোষণা':'Announcements',st.announcements],[bn?'সক্রিয় প্রচার':'Active promotions',st.active_promotions]].map(([k,v])=><div key={k as string} className="card p-4 text-center"><b className="text-2xl block">{v}</b><small className="text-muted">{k}</small></div>)}</div>
- <form className="flex flex-wrap gap-2 mt-6" aria-label={bn?'ফিল্টার':'Filters'}>
-  <input name="category" placeholder={bn?'খবরের ধরন (যেমন education)':'News category e.g. education'} className="input max-w-[220px]" defaultValue={searchParams?.category}/>
-  <select name="type" className="input max-w-[180px]" defaultValue={searchParams?.type}><option value="">{bn?'সব চাকরির ধরন':'All job types'}</option><option value="government">{bn?'সরকারি':'Government'}</option><option value="private">{bn?'বেসরকারি':'Private'}</option><option value="apprenticeship">{bn?'অ্যাপ্রেন্টিসশিপ':'Apprenticeship'}</option></select>
-  <input type="date" name="date_from" className="input max-w-[170px]" defaultValue={searchParams?.date_from} aria-label="From date"/><input type="date" name="date_to" className="input max-w-[170px]" defaultValue={searchParams?.date_to} aria-label="To date"/>
-  <button className="btn text-sm">{bn?'ফিল্টার':'Filter'}</button><Link href={`/districts/${d.slug}`} className="text-sm text-secondary self-center">{bn?'রিসেট':'Reset'}</Link>
- </form>
- <Section title={bn?'সর্বশেষ খবর':'Latest news in '+d.name}>{dash.news.length?<div className="grid md:grid-cols-2 gap-5">{dash.news.map((n:any)=><NewsCard key={n.id} n={n} lang={lang}/>)}</div>:<Empty lang={lang}/>}</Section>
- <Section title={bn?'চাকরি ও নিয়োগ':'Jobs & recruitment'}>{dash.jobs.length?<div className="grid md:grid-cols-2 gap-5">{dash.jobs.map((j:any)=><JobCard key={j.id} j={j} lang={lang}/>)}</div>:<Empty lang={lang}/>}<Link href={`/recruitment-calendar?district=${d.slug}`} className="text-secondary font-semibold text-sm inline-block mt-3">{bn?'এই জেলার নিয়োগ ক্যালেন্ডার →':'Recruitment calendar for this district →'}</Link></Section>
- <Section title={bn?'শিক্ষা':'Education'}>{dash.education.length?dash.education.map((e:any)=><div key={e.id} className="card p-4 mb-3"><b>{e.title}</b><p className="text-sm text-muted">{e.summary}</p></div>):<Empty lang={lang}/>}</Section>
- <Section title={bn?'সরকারি প্রকল্প':'Government schemes'}>{dash.schemes.length?dash.schemes.map((s:any)=><div key={s.id} className="card p-4 mb-3"><b>{s.title}</b><p className="text-sm text-muted">{s.summary}</p>{s.official_url&&<a href={s.official_url} target="_blank" className="text-secondary text-sm font-semibold">Official ↗</a>}</div>):<Empty lang={lang}/>}</Section>
- <Section title={bn?'স্থানীয় বিজ্ঞাপন':'Local advertisements'}>{dash.advertisements.length?<div className="grid md:grid-cols-2 gap-5">{dash.advertisements.map((a:any)=><AdCard key={a.id} a={a} lang={lang}/>)}</div>:<Empty lang={lang}/>}</Section>
- {dash.events.length>0&&<Section title={bn?'অনুষ্ঠান':'Events'}>{dash.events.map((e:any)=><div key={e.id} className="card p-4 mb-3"><b>{e.title}</b><p className="text-sm text-muted">{e.venue}</p></div>)}</Section>}
- </div>
- <aside><div className="card p-4 sticky top-24"><h2 className="font-bold mb-2">{bn?'জেলা নির্বাচন':'Select district'}</h2><DistrictMap selected={d.slug} lang={lang} compact/><Link href="/explore-tripura" className="btn btn-teal w-full justify-center mt-3 text-sm">{bn?'উন্নত মানচিত্র':'Advanced map'} →</Link></div></aside>
- </div></div> }
-function Section({title,children}:any){return <section className="mt-12"><h2 className="text-2xl font-bold mb-4">{title}</h2>{children}</section>}
+import { api, siteUrl } from '@/lib/api';
+import { breadcrumbs, detailPath, noIndex, pageMetadata } from '@/lib/seo';
+import { NewsCard, JobCard, AdCard, Empty, Crumb, JsonLd } from '@/components/Cards';
+import Link from 'next/link';
+import { notFound } from 'next/navigation';
+import { cookies } from 'next/headers';
+import { ArrowRight, ArrowUpRight } from 'lucide-react';
+import DistrictMap from '@/components/DistrictMap';
+import type { Metadata } from 'next';
+export const dynamic = 'force-dynamic';
+export async function generateMetadata({ params, searchParams }: any): Promise<Metadata> {
+  const dash = await api(`/api/districts/${encodeURIComponent(params.slug)}/dashboard`);
+  if (!dash) return { title: 'District Guide', robots: noIndex };
+  const d = dash.district;
+  return pageMetadata(detailPath('districts', d.slug), `${d.name} District News, Jobs and Updates`,
+    `Find news, recruitment notices and official district information for ${d.name}, Tripura.${d.headquarters ? ` The district headquarters is ${d.headquarters}.` : ''}`,
+    !['category', 'type', 'date_from', 'date_to'].some(key => searchParams?.[key]));
+}
+export default async function Page({ params, searchParams }: any) {
+  const lang = cookies().get('ti_lang')?.value === 'bn' ? 'bn' : 'en';
+  const bn = lang === 'bn';
+  const qs = new URLSearchParams(searchParams || {});
+  const dash = await api(`/api/districts/${encodeURIComponent(params.slug)}/dashboard${qs.size ? `?${qs}` : ''}`);
+  if (!dash) notFound();
+  const d = dash.district, st = dash.stats;
+  const path = detailPath('districts', d.slug);
+  const stats: [string, any][] = [[bn ? 'নিয়োগ বিজ্ঞপ্তি' : 'Job notices', st.active_jobs], [bn ? 'প্রকাশিত খবর' : 'Published headlines', st.news], [bn ? 'আসন্ন ডেডলাইন' : 'Upcoming deadlines', st.upcoming_deadlines], [bn ? 'ঘোষণা' : 'Announcements', st.announcements], [bn ? 'স্থানীয় বিজ্ঞাপন' : 'Local promotions', st.active_promotions]];
+  return (
+    <div className="site-page container-x py-8 md:py-10">
+      <JsonLd data={{ '@context': 'https://schema.org', '@type': 'AdministrativeArea', name: d.name, alternateName: d.name_bn || undefined, containedInPlace: { '@type': 'State', name: 'Tripura', containedInPlace: { '@type': 'Country', name: 'India' } }, url: `${siteUrl}${path}`, sameAs: d.official_website || undefined }} />
+      <JsonLd data={breadcrumbs([{ name: 'Home', path: '/' }, { name: 'Districts', path: '/districts' }, { name: d.name, path }])} />
+      <div className="grid items-start gap-10 lg:grid-cols-[1fr_360px]">
+        <div className="min-w-0">
+          <Crumb items={[{ label: bn ? 'হোম' : 'Home', href: '/' }, { label: bn ? 'জেলা' : 'Districts', href: '/districts' }, { label: bn ? d.name_bn : d.name }]} />
+          <p className="ui-eyebrow">{bn ? 'জেলা ড্যাশবোর্ড' : 'District dashboard'}</p>
+          <h1 className="ui-title mt-2">{bn ? d.name_bn : d.name}</h1>
+          <p className="ui-meta mt-3">
+            <span>{bn ? 'সদর দপ্তর' : 'Headquarters'}: <b className="font-semibold text-inherit">{d.headquarters}</b></span>
+            {d.official_website && <a className="inline-flex items-center gap-1 font-medium text-[var(--accent)] hover:underline" href={d.official_website} target="_blank" rel="noopener">{bn ? 'অফিসিয়াল ওয়েবসাইট' : 'Official district website'}<ArrowUpRight size={13} aria-hidden /></a>}
+          </p>
+          {d.description && <p className="mt-4 max-w-3xl text-[15px] leading-relaxed">{d.description}</p>}
+          <div className="mt-6 grid grid-cols-2 border-y border-[var(--rule)] sm:grid-cols-5" role="list" aria-label={bn ? 'পরিসংখ্যান' : 'Statistics'}>
+            {stats.map(([k, v]) => (
+              <div key={k as string} role="listitem" className="border-r border-[var(--rule)] px-3 py-4 text-center last:border-r-0 max-sm:[&:nth-child(2n)]:border-r-0">
+                <b className="block text-xl font-semibold leading-none">{v}</b>
+                <small className="mt-1.5 block text-[11px] font-medium uppercase tracking-wide text-[var(--muted)]">{k}</small>
+              </div>))}
+          </div>
+          <form className="mt-6 flex flex-wrap items-center gap-2" aria-label={bn ? 'ফিল্টার' : 'Filters'}>
+            <input name="category" placeholder={bn ? 'খবরের ধরন (যেমন education)' : 'News category e.g. education'} aria-label={bn ? 'খবরের ধরন' : 'News category'} className="input max-w-[230px] !rounded-full !py-2.5" defaultValue={searchParams?.category} />
+            <select name="type" aria-label={bn ? 'চাকরির ধরন' : 'Job type'} className="input max-w-[190px] !rounded-full !py-2.5" defaultValue={searchParams?.type}>
+              <option value="">{bn ? 'সব চাকরির ধরন' : 'All job types'}</option><option value="government">{bn ? 'সরকারি' : 'Government'}</option><option value="private">{bn ? 'বেসরকারি' : 'Private'}</option><option value="apprenticeship">{bn ? 'অ্যাপ্রেন্টিসশিপ' : 'Apprenticeship'}</option>
+            </select>
+            <input type="date" name="date_from" className="input max-w-[170px] !rounded-full !py-2.5" defaultValue={searchParams?.date_from} aria-label={bn ? 'তারিখ থেকে' : 'From date'} />
+            <input type="date" name="date_to" className="input max-w-[170px] !rounded-full !py-2.5" defaultValue={searchParams?.date_to} aria-label={bn ? 'তারিখ পর্যন্ত' : 'To date'} />
+            <button className="btn btn-teal !py-2.5 text-sm">{bn ? 'ফিল্টার' : 'Filter'}</button>
+            <Link href={`/districts/${d.slug}`} className="text-sm font-medium text-[var(--accent)] hover:underline">{bn ? 'রিসেট' : 'Reset'}</Link>
+          </form>
+          <Section title={bn ? 'সর্বশেষ খবর' : `Latest news in ${d.name}`}>{dash.news.length ? <div className="grid gap-5 sm:grid-cols-2">{dash.news.map((n: any) => <NewsCard key={n.id} n={n} lang={lang} />)}</div> : <Empty lang={lang} />}</Section>
+          <Section title={bn ? 'চাকরি ও নিয়োগ' : 'Jobs & recruitment'}>
+            {dash.jobs.length ? <div className="grid gap-4">{dash.jobs.map((j: any) => <JobCard key={j.id} j={j} lang={lang} />)}</div> : <Empty lang={lang} />}
+            <Link href={`/recruitment-calendar?district=${d.slug}`} className="mt-4 inline-flex items-center gap-1.5 text-sm font-medium text-[var(--accent)] hover:underline">{bn ? 'এই জেলার নিয়োগ ক্যালেন্ডার' : 'Recruitment calendar for this district'}<ArrowRight size={15} aria-hidden /></Link>
+          </Section>
+          <Section title={bn ? 'শিক্ষা' : 'Education'}>{dash.education.length ? <div className="ui-rows">{dash.education.map((e: any) => (
+            <article key={e.id} className="py-4"><h3 className="font-semibold leading-snug">{bn && e.title_bn ? e.title_bn : e.title}</h3>{e.summary && <p className="mt-1 text-sm leading-relaxed text-[var(--muted)]">{e.summary}</p>}{e.source_url && <a href={e.source_url} target="_blank" rel="noopener" className="mt-1.5 inline-flex items-center gap-1 text-sm font-medium text-[var(--accent)] hover:underline">{bn ? 'অফিসিয়াল উৎস' : 'Official source'}<ArrowUpRight size={13} aria-hidden /></a>}</article>))}</div> : <Empty lang={lang} />}</Section>
+          <Section title={bn ? 'সরকারি প্রকল্প' : 'Government schemes'}>{dash.schemes.length ? <div className="ui-rows">{dash.schemes.map((s: any) => (
+            <article key={s.id} className="py-4"><h3 className="font-semibold leading-snug">{bn && s.title_bn ? s.title_bn : s.title}</h3>{s.summary && <p className="mt-1 text-sm leading-relaxed text-[var(--muted)]">{s.summary}</p>}{s.official_url && <a href={s.official_url} target="_blank" rel="noopener" className="mt-1.5 inline-flex items-center gap-1 text-sm font-medium text-[var(--accent)] hover:underline">{bn ? 'অফিসিয়াল পেজ' : 'Official page'}<ArrowUpRight size={13} aria-hidden /></a>}</article>))}</div> : <Empty lang={lang} />}</Section>
+          <Section title={bn ? 'স্থানীয় বিজ্ঞাপন' : 'Local advertisements'}>{dash.advertisements.length ? <div className="grid gap-5 sm:grid-cols-2">{dash.advertisements.map((a: any) => <AdCard key={a.id} a={a} lang={lang} />)}</div> : <Empty lang={lang} />}</Section>
+          {dash.events.length > 0 && <Section title={bn ? 'অনুষ্ঠান' : 'Events'}><div className="ui-rows">{dash.events.map((e: any) => (
+            <article key={e.id} className="py-4"><h3 className="font-semibold leading-snug">{e.title}</h3>{e.venue && <p className="ui-meta mt-1"><span>{e.venue}</span></p>}{e.description && <p className="mt-1.5 text-sm leading-relaxed text-[var(--muted)]">{e.description}</p>}</article>))}</div></Section>}
+        </div>
+        <aside className="lg:sticky lg:top-24">
+          <div className="rounded-lg bg-slate-50 p-3 dark:bg-slate-800/60 md:p-4">
+            <h2 className="mb-2 px-1 text-sm font-semibold">{bn ? 'জেলা নির্বাচন' : 'Select district'}</h2>
+            <DistrictMap selected={d.slug} lang={lang} compact />
+          </div>
+          <Link href="/explore-tripura" className="btn btn-teal mt-3 w-full justify-center !py-2.5 text-sm">{bn ? 'উন্নত মানচিত্র' : 'Advanced map'}<ArrowRight size={15} aria-hidden /></Link>
+        </aside>
+      </div>
+    </div>
+  );
+}
+function Section({ title, children }: any) {
+  return <section className="mt-12"><div className="ui-section-title"><h2>{title}</h2></div><div className="mt-5">{children}</div></section>;
+}

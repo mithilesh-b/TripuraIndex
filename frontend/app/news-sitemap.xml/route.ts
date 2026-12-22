@@ -1,1 +1,24 @@
-import {api,siteUrl} from '@/lib/api'; export async function GET(){ const n=await api('/api/news?limit=1000'); const items=n?.items||[]; const xml=`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:news="http://www.google.com/schemas/sitemap-news/0.9">${items.map((x:any)=>`<url><loc>${siteUrl}/news/${x.slug}</loc><news:news><news:publication><news:name>${(x.publisher||'Tripura Index').replace(/[<>&]/g,'')}</news:name><news:language>en</news:language></news:publication><news:publication_date>${x.published_at||x.created_at}</news:publication_date><news:title>${(x.title||'').replace(/[<>&]/g,'')}</news:title></news:news></url>`).join('')}</urlset>`; return new Response(xml,{headers:{'Content-Type':'application/xml'}}) }
+import { api, siteUrl } from '@/lib/api';
+import { detailPath, isOriginalArticle, publicationDate, publicSlug } from '@/lib/seo';
+import { escapeXml, sitemapResponse } from '@/lib/sitemap';
+
+export const dynamic = 'force-dynamic';
+
+export async function GET() {
+  const result = await api('/api/news-sitemap-data');
+  if (!Array.isArray(result?.items)) {
+    return new Response('News sitemap temporarily unavailable', { status: 503, headers: { 'Retry-After': '60' } });
+  }
+
+  const cutoff = Date.now() - 2 * 24 * 60 * 60 * 1000;
+  const items: string[] = [];
+  for (const article of result.items) {
+    if (!publicSlug(article.slug) || typeof article.title !== 'string' || !article.title.trim() || !isOriginalArticle(article)) continue;
+    if (article.language !== 'bn' && article.language !== 'en') continue;
+    const published = publicationDate(article.published_at);
+    if (!published || Date.parse(published) < cutoff) continue;
+    const url = escapeXml(siteUrl + detailPath('news', article.slug));
+    items.push(`<url><loc>${url}</loc><news:news><news:publication><news:name>Tripura Index</news:name><news:language>${article.language}</news:language></news:publication><news:publication_date>${published}</news:publication_date><news:title>${escapeXml(article.title)}</news:title></news:news></url>`);
+  }
+  return sitemapResponse(items, true);
+}

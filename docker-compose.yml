@@ -1,15 +1,48 @@
 services:
   backend:
-    build: ./backend
+    build:
+      context: ./backend
+      args:
+        INSTALL_BROWSER: ${INSTALL_BROWSER:-false}
     ports: ["8000:8000"]
     environment:
-      - DATABASE_URL=${DATABASE_URL:-sqlite:///./tripura_index.db}
+      - DATABASE_URL=${DATABASE_URL:-sqlite:////app/backend-data/tripura_index.db}
       - JWT_SECRET=${JWT_SECRET:-dev-change-me}
+      - NEON_AUTH_BASE_URL=${NEON_AUTH_BASE_URL:-}
+      - GOOGLE_AUTH_MODE=${GOOGLE_AUTH_MODE:-auto}
+      - GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID:-}
+      - GOOGLE_CLIENT_SECRET=${GOOGLE_CLIENT_SECRET:-}
+      - GOOGLE_CALLBACK_URL=${GOOGLE_CALLBACK_URL:-http://localhost:3000/api/auth/callback/google}
+      - FRONTEND_URL=${FRONTEND_URL:-http://localhost:3000}
+      - CORS_ORIGINS=${CORS_ORIGINS:-http://localhost:3000}
+      - AUTH_COOKIE_SECURE=${AUTH_COOKIE_SECURE:-false}
       - ADMIN_EMAIL=${ADMIN_EMAIL:-}
       - ADMIN_PASSWORD=${ADMIN_PASSWORD:-}
-      - ENABLE_SCHEDULER=${ENABLE_SCHEDULER:-false}
+      - ENABLE_SCHEDULER=${ENABLE_SCHEDULER:-true}
       - AI_API_KEY=${AI_API_KEY:-}
+      - AI_BASE_URL=${AI_BASE_URL:-https://api.groq.com/openai/v1}
       - AI_MODEL=${AI_MODEL:-}
+      - ENABLE_INNGEST=${ENABLE_INNGEST:-false}
+      - INNGEST_APP_ID=${INNGEST_APP_ID:-tripura-index}
+      - INNGEST_EVENT_KEY=${INNGEST_EVENT_KEY:-}
+      - INNGEST_SIGNING_KEY=${INNGEST_SIGNING_KEY:-}
+      - INNGEST_DEV=${INNGEST_DEV:-false}
+      - INGESTION_ENGINE=${INGESTION_ENGINE:-auto}
+      - ENABLE_QSTASH=${ENABLE_QSTASH:-false}
+      - QSTASH_URL=${QSTASH_URL:-https://qstash-eu-central-1.upstash.io}
+      - QSTASH_TOKEN=${QSTASH_TOKEN:-}
+      - QSTASH_CURRENT_SIGNING_KEY=${QSTASH_CURRENT_SIGNING_KEY:-}
+      - QSTASH_NEXT_SIGNING_KEY=${QSTASH_NEXT_SIGNING_KEY:-}
+      - QSTASH_CALLBACK_BASE_URL=${QSTASH_CALLBACK_BASE_URL:-}
+      - UPSTASH_REDIS_REST_URL=${UPSTASH_REDIS_REST_URL:-}
+      - UPSTASH_REDIS_REST_TOKEN=${UPSTASH_REDIS_REST_TOKEN:-}
+      - TINYFISH_API_KEY=${TINYFISH_API_KEY:-}
+      - TINYFISH_ENABLED=${TINYFISH_ENABLED:-false}
+      - TINYFISH_DAILY_LIMIT=${TINYFISH_DAILY_LIMIT:-10}
+      - ENVIRONMENT=${ENVIRONMENT:-development}
+      - INGESTION_LOCAL_WORKER=${INGESTION_LOCAL_WORKER:-false}
+      - INGESTION_JS_ENABLED=${INGESTION_JS_ENABLED:-false}
+      - INGESTION_OCR_ENABLED=${INGESTION_OCR_ENABLED:-true}
     volumes: ["backend-data:/app/backend-data"]
   frontend:
     build: ./frontend

@@ -1,3 +1,37 @@
-import './globals.css'; import Chrome from '@/components/Chrome'; import {cookies} from 'next/headers'; import type {Metadata} from 'next';
-export const metadata:Metadata={metadataBase:new URL(process.env.NEXT_PUBLIC_SITE_URL||'https://tripuraindex.in'),title:{default:'Tripura Index — Your Gateway to Tripura',template:'%s | Tripura Index'},description:'Latest verified Tripura news, government & private jobs, recruitment calendar, district information, education and advertisements. English and Bengali.',keywords:['Tripura jobs','TPSC','TRBT','Tripura news','Agartala','Tripura districts'],alternates:{languages:{en:'https://tripuraindex.in',bn:'https://tripuraindex.in/?lang=bn'}},openGraph:{siteName:'Tripura Index',type:'website',locale:'en_IN',alternateLocale:['bn_IN']},twitter:{card:'summary_large_image',title:'Tripura Index — Your Gateway to Tripura',description:'Verified Tripura news, jobs, recruitment calendar and district information.'},robots:{index:true,follow:true}};
-export default function Root({children}:any){ const lang=(cookies().get('ti_lang')?.value==='bn'?'bn':'en') as any; return <html lang={lang==='bn'?'bn':'en'}><head><link rel="preconnect" href="https://fonts.googleapis.com"/><link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous"/><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Hind+Siliguri:wght@400;500;600;700&family=Noto+Sans+Bengali:wght@400;600&display=swap" rel="stylesheet"/></head><body><Chrome lang={lang}>{children}</Chrome></body></html> }
+import '@fontsource/poppins/latin-400.css';
+import '@fontsource/poppins/latin-500.css';
+import '@fontsource/poppins/latin-600.css';
+import '@fontsource/poppins/latin-700.css';
+import '@fontsource/poppins/latin-800.css';
+import '@fontsource/hind-siliguri/bengali-400.css';
+import '@fontsource/hind-siliguri/bengali-500.css';
+import '@fontsource/hind-siliguri/bengali-600.css';
+import '@fontsource/hind-siliguri/bengali-700.css';
+import './globals.css';
+import Chrome from '@/components/Chrome';
+import { cookies, headers } from 'next/headers';
+import type { Metadata } from 'next';
+import { siteUrl } from '@/lib/api';
+import { socialImage } from '@/lib/seo';
+
+export const metadata: Metadata = {
+  metadataBase: new URL(siteUrl),
+  title: { default: 'Tripura Index', template: '%s | Tripura Index' },
+  description: 'Tripura news with original source links, recruitment notices and deadlines, district guides and places to visit.',
+  openGraph: { siteName: 'Tripura Index', type: 'website', images: [socialImage] },
+  twitter: { card: 'summary_large_image', images: [socialImage] },
+  robots: { index: true, follow: true, googleBot: { 'max-image-preview': 'large' } },
+  verification: {
+    google: process.env.GOOGLE_SITE_VERIFICATION || undefined,
+    other: process.env.BING_SITE_VERIFICATION ? { 'msvalidate.01': process.env.BING_SITE_VERIFICATION } : undefined,
+  },
+};
+export default function Root({ children }: { children: React.ReactNode }) {
+  const tourismLang = headers().get('x-tripura-tourism-lang');
+  const lang = (tourismLang || cookies().get('ti_lang')?.value) === 'bn' ? 'bn' : 'en';
+  return (
+    <html lang={lang}>
+      <body><Chrome lang={lang}>{children}</Chrome></body>
+    </html>
+  );
+}

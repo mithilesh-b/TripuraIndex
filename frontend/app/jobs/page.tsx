@@ -1,7 +1,23 @@
-import {api,fmtDate} from '@/lib/api'; import {JobCard,Empty,Crumb,JsonLd} from '@/components/Cards'; import Link from 'next/link'; import {cookies} from 'next/headers'; import type {Metadata} from 'next';
-export const dynamic='force-dynamic'; export const metadata:Metadata={title:'Tripura Jobs — Government, Private & Apprenticeships',description:'Latest verified Tripura government jobs, private vacancies and apprenticeships with official notification links.'};
-export default async function Page({searchParams}:any){ const lang=cookies().get('ti_lang')?.value==='bn'?'bn':'en'; const qs=new URLSearchParams(searchParams||{}); const data=await api(`/api/jobs?limit=60&${qs}`); const items=data?.items||[]; const districts=await api('/api/districts');
- return <div className="container-x py-10"><JsonLd data={{"@context":"https://schema.org","@type":"BreadcrumbList",itemListElement:[{"@type":"ListItem",position:1,name:"Home",item:"https://tripuraindex.in"},{"@type":"ListItem",position:2,name:"Jobs",item:"https://tripuraindex.in/jobs"}]}}/><Crumb items={[{label:'Home',href:'/'},{label:'Jobs'}]}/><h1 className="text-4xl font-extrabold">Jobs in Tripura</h1><p className="text-muted mt-2">Official notifications first. Missing details are shown as “Not specified in official notification” — never invented.</p>
- <div className="flex flex-wrap gap-2 my-6">{[['All','/jobs'],['Government','/jobs/government'],['Private','/jobs/private'],['Apprenticeships','/jobs/apprenticeships'],['Closing soon','/jobs?closing=1']].map(([x,h])=><Link key={x} href={h} className="border rounded-full px-4 py-2 text-sm font-semibold hover:border-secondary">{x}</Link>)}</div>
- <form className="flex flex-wrap gap-2 mb-8"><input name="q" placeholder="Organisation or post…" className="input max-w-xs"/><select name="district" className="input max-w-[220px]"><option value="">All districts</option>{(districts||[]).map((d:any)=><option key={d.id} value={d.slug}>{d.name}</option>)}</select><button className="btn">Filter</button></form>
- {items.length?<div className="grid md:grid-cols-2 gap-5">{items.map((j:any)=><JobCard key={j.id} j={j} lang={lang}/>)}</div>:<Empty lang={lang}/>}</div> }
+import JobsListing from '@/components/JobsListing';
+import { JOB_FILTER_CATEGORIES } from '@/lib/job-categories';
+import { pageMetadata, type SearchParams } from '@/lib/seo';
+
+export const dynamic = 'force-dynamic';
+export function generateMetadata({ searchParams = {} }: { searchParams?: SearchParams }) {
+  const category = JOB_FILTER_CATEGORIES.find(item => item.id === searchParams.category);
+  const extraFilters = ['q', 'district', 'type', 'qualification', 'active', 'closing'].some(key => searchParams[key]);
+  const page = typeof searchParams.page === 'string' ? Number(searchParams.page) : 1;
+  const paginated = Number.isSafeInteger(page) && page > 1;
+  const query = new URLSearchParams();
+  if (category) query.set('category', category.id);
+  if (paginated && !extraFilters) query.set('page', String(page));
+  const title = category?.title || 'Tripura Jobs and Recruitment';
+  const description = category
+    ? `Find ${category.title.toLowerCase()} notices, dates and source links. ${category.description}.`
+    : 'Browse state and central government jobs, private openings, admit cards and results, with application deadlines and source links.';
+  return pageMetadata(`/jobs${query.size ? `?${query}` : ''}`, title, description, !extraFilters && (!searchParams.category || Boolean(category)));
+}
+
+export default function Page({ searchParams }: any) {
+  return <JobsListing searchParams={searchParams} />;
+}

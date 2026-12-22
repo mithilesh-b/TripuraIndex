@@ -1,3 +1,31 @@
-import {api} from '@/lib/api'; import {Empty,Crumb} from '@/components/Cards';
-export const dynamic='force-dynamic'; export const metadata={title:'Tripura Education Updates',description:'TBSE, Tripura University, admissions, scholarships and entrance exam updates from official sources.'};
-export default async function Page(){ const E=await api('/api/education')||[]; return <div className="container-x py-10"><Crumb items={[{label:'Home',href:'/'},{label:'Education'}]}/><h1 className="text-4xl font-extrabold">Education & Scholarships</h1><p className="text-muted mt-2">Official-source updates: TBSE Madhyamik / Higher Secondary, Tripura University admissions, scholarships and entrance examinations.</p><div className="mt-8 space-y-4">{E.length?E.map((e:any)=><article key={e.id} className="card p-6"><b>{e.title}</b><p className="text-muted mt-1">{e.summary}</p>{e.source_url&&<a href={e.source_url} target="_blank" className="text-secondary font-semibold text-sm">Official source ↗</a>}</article>):<Empty/>}</div></div> }
+import { api } from '@/lib/api';
+import { Empty, Crumb } from '@/components/Cards';
+import { cookies } from 'next/headers';
+import { ArrowUpRight } from 'lucide-react';
+export const dynamic = 'force-dynamic';
+import { pageMetadata } from '@/lib/seo';
+export const metadata = pageMetadata('/education', 'Tripura Education Updates', 'Find TBSE, Tripura University, admissions, scholarships and entrance exam notices with source links.');
+export default async function Page() {
+  const lang = cookies().get('ti_lang')?.value === 'bn' ? 'bn' : 'en';
+  const bn = lang === 'bn';
+  const E = await api('/api/education') || [];
+  return (
+    <div className="site-page container-x py-8 md:py-10">
+      <Crumb items={[{ label: bn ? 'হোম' : 'Home', href: '/' }, { label: bn ? 'শিক্ষা' : 'Education' }]} />
+      <p className="ui-eyebrow">{bn ? 'শিক্ষা' : 'Education'}</p>
+      <h1 className="ui-title mt-2">{bn ? 'শিক্ষা ও বৃত্তি' : 'Education & Scholarships'}</h1>
+      <p className="ui-subtitle mt-3 max-w-2xl">{bn ? 'অফিসিয়াল উৎসের আপডেট: TBSE মাধ্যমিক/উচ্চমাধ্যমিক, ত্রিপুরা বিশ্ববিদ্যালয়ের ভর্তি, বৃত্তি ও প্রবেশিকা পরীক্ষা।' : 'Official-source updates: TBSE Madhyamik / Higher Secondary, Tripura University admissions, scholarships and entrance examinations.'}</p>
+      <section className="mt-10" aria-label={bn ? 'শিক্ষা আপডেট' : 'Education updates'}>
+        {E.length ? <div className="ui-rows">{E.map((e: any) => (
+          <article key={e.id} className="group py-5">
+            <h2 className="text-[15px] font-semibold leading-snug tracking-[-0.015em]">{bn && e.title_bn ? e.title_bn : e.title}</h2>
+            {e.summary && <p className="mt-1.5 max-w-3xl text-sm leading-relaxed text-[var(--muted)]">{e.summary}</p>}
+            <p className="ui-meta mt-2">
+              {e.organization && <span>{e.organization}</span>}
+              {e.source_url && <a href={e.source_url} target="_blank" rel="noopener" className="inline-flex items-center gap-1 font-medium text-[var(--accent)] hover:underline">{bn ? 'অফিসিয়াল উৎস' : 'Official source'}<ArrowUpRight size={13} aria-hidden /></a>}
+            </p>
+          </article>))}</div> : <Empty lang={lang} />}
+      </section>
+    </div>
+  );
+}

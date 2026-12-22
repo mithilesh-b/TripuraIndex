@@ -1,0 +1,101 @@
+{
+  "neermahal": {
+    "src": "/tourism-photos/neermahal.jpg",
+    "alt": "Neermahal water palace at Melaghar",
+    "author": "Kanad Sanyal",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Neer_Mahal_-_The_Water_Palace_of_Tripura.jpg",
+    "revision": 1144212626,
+    "width": 1280,
+    "height": 993
+  },
+  "unakoti": {
+    "src": "/tourism-photos/unakoti.jpg",
+    "alt": "The large Shiva rock carving at Unakoti",
+    "author": "Kanad Sanyal",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Shiva%27s_Head,_Unakoti,_Tripura.jpg",
+    "revision": 1175013326,
+    "width": 1280,
+    "height": 1003
+  },
+  "tripura-sundari": {
+    "src": "/tourism-photos/tripura-sundari.jpg",
+    "alt": "Tripura Sundari Temple at Matabari",
+    "author": "Yash raina",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Tripura_Sundari_Temple_in_Udaipur,_Tripura_2018-03-25_-1.jpg",
+    "revision": 643849904,
+    "width": 1280,
+    "height": 960
+  },
+  "jampui-hills": {
+    "src": "/tourism-photos/jampui-hills.jpg",
+    "alt": "Clouds over the Jampui Hills",
+    "author": "Barunghosh",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Jampui_4.jpg",
+    "revision": 1036010025,
+    "width": 1280,
+    "height": 960
+  },
+  "chabimura": {
+    "src": "/tourism-photos/chabimura.jpg",
+    "alt": "Rock sculpture at Chabimura on the Gomati River",
+    "author": "Sanjibroy56",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Rock_sculpture_of_Devtamura.jpg",
+    "revision": 1096909517,
+    "width": 1280,
+    "height": 960
+  },
+  "dumboor-lake": {
+    "src": "/tourism-photos/dumboor-lake.jpg",
+    "alt": "A view across Dumboor Lake",
+    "author": "Yapri Debbarma",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:In_the_middle_of_the_Deep_Dumboor_Lake.jpg",
+    "revision": 1286043990,
+    "width": 1280,
+    "height": 853
+  },
+  "bhubaneswari": {
+    "src": "/tourism-photos/bhubaneswari.jpg",
+    "alt": "Bhubaneswari Temple in Udaipur",
+    "author": "Kanad Sanyal",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Bhuvaneshwari_Temple,_Tripura.jpg",
+    "revision": 1144216360,
+    "width": 1280,
+    "height": 974
+  },
+  "chaturdash-devta": {
+    "src": "/tourism-photos/chaturdash-devta.jpg",
+    "alt": "The Chaturdash Devta Temple in Tripura",
+    "author": "ARKA SENGUPTA",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:CHATURDASH_DEVTA_TEMPLE,TRIPURA.jpg",
+    "revision": 1107727836,
+    "width": 1280,
+    "height": 960
+  },
+  "sepahijala-wildlife": {
+    "src": "/tourism-photos/sepahijala-wildlife.jpg",
+    "alt": "A deer photographed at Sepahijala Wildlife Sanctuary",
+    "author": "Pritamg24",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Deer,_Sepahijala_WLS.jpg",
+    "revision": 1199073383,
+    "width": 1280,
+    "height": 960
+  }
+}

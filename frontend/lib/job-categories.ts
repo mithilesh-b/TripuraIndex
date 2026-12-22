@@ -1,0 +1,20 @@
+export const JOB_CATEGORIES = [
+  { id: 'tripura-government', title: 'Tripura Govt Jobs', titleBn: 'ত্রিপুরা সরকারি চাকরি', option: 'Tripura Govt Jobs', description: 'TPSC, JRBT, Finance, Revenue & Secretariat', descriptionBn: 'টিপিএসসি, জেআরবিটি, অর্থ, রাজস্ব ও সচিবালয়', unit: 'Active', unitBn: 'সক্রিয়' },
+  { id: 'central-government', title: 'Central Govt Jobs', titleBn: 'কেন্দ্রীয় সরকারি চাকরি', option: 'Central Govt Jobs', description: 'UPSC, SSC, Railways & central institutions', descriptionBn: 'ইউপিএসসি, এসএসসি, রেল ও কেন্দ্রীয় প্রতিষ্ঠান', unit: 'Active', unitBn: 'সক্রিয়' },
+  { id: 'police-defence', title: 'Police & Defence', titleBn: 'পুলিশ ও প্রতিরক্ষা', option: 'Police & Defence', description: 'Tripura Police, TSR Battalions & CAPF', descriptionBn: 'ত্রিপুরা পুলিশ, টিএসআর ব্যাটালিয়ন ও সিএপিএফ', unit: 'Active', unitBn: 'সক্রিয়' },
+  { id: 'teaching', title: 'Teaching & Faculty', titleBn: 'শিক্ষকতা ও অধ্যাপনা', option: 'Teaching (TRBT & TET)', description: 'TRBT, TET, PGT, TGT & universities', descriptionBn: 'টিআরবিটি, টেট, পিজিটি, টিজিটি ও বিশ্ববিদ্যালয়', unit: 'Active', unitBn: 'সক্রিয়' },
+  { id: 'results', title: 'Results & Answer Keys', titleBn: 'ফলাফল ও উত্তরসূচি', option: 'Results & Merit Lists', description: 'Merit lists, cut-off marks & scorecards', descriptionBn: 'মেধা তালিকা, কাট-অফ নম্বর ও স্কোরকার্ড', unit: 'Updates', unitBn: 'আপডেট' },
+  { id: 'admit-cards', title: 'Admit Cards & Hall Tickets', titleBn: 'অ্যাডমিট কার্ড ও প্রবেশপত্র', option: 'Admit Cards', description: 'Official admit cards and interview call letters', descriptionBn: 'অফিসিয়াল অ্যাডমিট কার্ড ও সাক্ষাৎকারের ডাকপত্র', unit: 'Available', unitBn: 'উপলব্ধ' },
+  { id: 'education', title: 'Education & Scholarships', titleBn: 'শিক্ষা ও বৃত্তি', option: 'Education & Scholarships', description: 'Scholarships, admissions & education notices', descriptionBn: 'বৃত্তি, ভর্তি ও শিক্ষার বিজ্ঞপ্তি', unit: 'Updates', unitBn: 'আপডেট' },
+  { id: 'private', title: 'Private & Walk-ins', titleBn: 'বেসরকারি চাকরি ও ওয়াক-ইন', option: 'Private & Walk-ins', description: 'Private vacancies, job fairs & walk-in interviews', descriptionBn: 'বেসরকারি শূন্যপদ, চাকরির মেলা ও সরাসরি সাক্ষাৎকার', unit: 'Active', unitBn: 'সক্রিয়' },
+] as const;
+
+export const JOB_FILTER_CATEGORIES = JOB_CATEGORIES.filter(category => category.id !== 'education');
+export type JobCategoryId = typeof JOB_CATEGORIES[number]['id'];
+export type JobCategoryCounts = Partial<Record<JobCategoryId, number>>;
+
+export function jobCategoryHref(category: typeof JOB_CATEGORIES[number]) {
+  if (category.id === 'education') return '/education';
+  const params = new URLSearchParams({ category: category.id });
+  return `/jobs?${params}#job-listings`;
+}

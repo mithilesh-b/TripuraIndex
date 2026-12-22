@@ -4,4 +4,12 @@ backend/test_*.db
 backup/*.db
 frontend/node_modules
 frontend/.next
+frontend/.next-dev*
+frontend/.next-preview*
 **/__pycache__
+.tools/
+.venv/
+.pytest_cache/
+backend/.pytest_cache/
+backend/ingestion-data/
+backend/.tmp_*

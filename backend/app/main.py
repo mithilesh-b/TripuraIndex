@@ -1,19 +1,45 @@
 import os,re,datetime,json,time,collections
-from fastapi import FastAPI,Depends,HTTPException,Header,Request,Cookie,Form
+from pathlib import Path
+from dotenv import load_dotenv
+
+# A plain "uvicorn app.main:app --reload" must use the same database as
+# start.ps1 and the ingestion CLI. An explicit database selects an isolated
+# environment (including tests), so do not mix in developer credentials.
+if "DATABASE_URL" not in os.environ:
+ load_dotenv(Path(__file__).resolve().parents[1] / ".env", override=False)
+
+from fastapi import FastAPI,Depends,HTTPException,Header,Request,Cookie,Form,BackgroundTasks
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse,RedirectResponse,StreamingResponse
 from pydantic import BaseModel
-from sqlalchemy import create_engine,or_,text,inspect
+from sqlalchemy import create_engine,or_,text,inspect,func,select
 from sqlalchemy.orm import sessionmaker,Session
 from contextlib import asynccontextmanager
 from . import models as M
+from .job_categories import JOB_CATEGORIES, job_categories, notice_type, is_active, category_statistics
 from .auth import hash_pw,verify_pw,token,decode
 from .ai import answer_from_records,classify_district,detect_language,detect_intent,provider_chat
-from .collectors import collect_news_source,collect_job_source,slugify,uniq_slug,sync_youtube,translate_pending,translation_coverage,materialize_calendar,sync_calendar_all,fetch_article_image,safe_public_url
+from .collectors import collect_news_source,collect_job_source,slugify,uniq_slug,translate_pending,translation_coverage,materialize_calendar,sync_calendar_all,fetch_article_image,safe_public_url
+from .ingestion.engine import IngestionService
+from .ingestion.cloud import CloudIntegration
+from .cache import cache
+from .neon_auth import NeonGoogle, configured as neon_auth_configured, make_router as neon_auth_router
+from .google_auth import DirectGoogle, mode as google_auth_mode, configured as direct_google_configured, COOKIE as GOOGLE_STATE_COOKIE, COOKIE_PATH as GOOGLE_STATE_PATH
+from .ingestion.api import make_router as ingestion_router
 DB_URL=os.getenv("DATABASE_URL","sqlite:///./tripura_index.db")
 if DB_URL.startswith("postgres://"): DB_URL=DB_URL.replace("postgres://","postgresql://",1)
-engine=create_engine(DB_URL,connect_args={"check_same_thread":False} if DB_URL.startswith("sqlite") else {})
+engine=create_engine(DB_URL,connect_args={"check_same_thread":False,"timeout":30} if DB_URL.startswith("sqlite") else {"connect_timeout":10,"keepalives":1,"keepalives_idle":30,"keepalives_interval":10,"keepalives_count":3},pool_pre_ping=True,pool_recycle=300,pool_timeout=15)
 SessionLocal=sessionmaker(bind=engine,autoflush=False)
+ingestion=IngestionService(SessionLocal)
+inngest_integration=CloudIntegration(ingestion)
+
+def ingestion_maintenance():
+ d=SessionLocal()
+ try:
+  expired=expire_jobs_db(d)
+  calendar=sync_calendar_all(d)
+  return {"expired":expired,"calendar":calendar}
+ finally: d.close()
 def get_db():
  db=SessionLocal()
  try: yield db
@@ -22,9 +48,8 @@ DISTRICTS=[("West Tripura","পশ্চিম ত্রিপুরা","west-t
 NEWS_CATS=["politics","education","employment","business","economy","public-safety","sports","culture","tourism","infrastructure","health","environment","technology","local-events","public-announcements"]
 AD_CATS=["Education and coaching","Local businesses","Public events","Training programmes","Services","Employment promotions","Tourism promotions","Retail shops","Hospitals and clinics","Professional services","Events and exhibitions","Community announcements","Other"]
 SOURCES=[("Tripura Government Portal","https://tripura.gov.in/","news","html",90),("TPSC","https://tpsc.tripura.gov.in/","jobs","html",95),("TRBT","https://trb.tripura.gov.in/","jobs","html",95),("Tripura University","https://www.tripurauniv.ac.in/","education","html",90),("Employment Directorate Tripura","https://employment.tripura.gov.in/","jobs","html",90),("North East Now (Tripura coverage)","https://nenow.in/category/northeast/tripura/","news","html",70),("The Sentinel Assam","https://www.sentinelassam.com/","news","html",65)]
-YOUTUBE_SEED=[("PB24 News","UClbNJCw6r11-DDP39hi-Ghg","@pb24news"),("Tripurainfo News","UCWUttk6V1J7Fd7IX59aSx-A","@tripurainfonews")]
 def _add_columns():
- insp=inspect(engine); wanted={"districts":["official_website VARCHAR","updated_at DATETIME"],"news_articles":["image_source VARCHAR","image_alt_text VARCHAR","image_status VARCHAR DEFAULT 'missing'","image_permission_status VARCHAR DEFAULT 'metadata_only_link'","translation_status VARCHAR DEFAULT 'pending'","translation_updated_at DATETIME"],"job_vacancies":["title_bn VARCHAR","translation_status VARCHAR DEFAULT 'pending'"],"advertisements":["title_bn VARCHAR","translation_status VARCHAR DEFAULT 'pending'"],"videos":["title_bn VARCHAR","translation_status VARCHAR DEFAULT 'pending'","description TEXT","channel_ref_id VARCHAR","channel_slug VARCHAR","duration VARCHAR","language VARCHAR"],"education_updates":["title_bn VARCHAR","translation_status VARCHAR DEFAULT 'pending'","district_id VARCHAR"],"government_schemes":["title_bn VARCHAR","translation_status VARCHAR DEFAULT 'pending'","district_id VARCHAR"],"users":["auth_provider VARCHAR DEFAULT 'local'","provider_id VARCHAR","email_verified BOOLEAN DEFAULT FALSE","avatar_url VARCHAR"],"password_reset_tokens":["kind VARCHAR DEFAULT 'reset'"]}
+ insp=inspect(engine); wanted={"districts":["official_website VARCHAR","updated_at DATETIME"],"news_articles":["image_source VARCHAR","image_alt_text VARCHAR","image_status VARCHAR DEFAULT 'missing'","image_permission_status VARCHAR DEFAULT 'metadata_only_link'","translation_status VARCHAR DEFAULT 'pending'","translation_updated_at DATETIME"],"job_vacancies":["title_bn VARCHAR","translation_status VARCHAR DEFAULT 'pending'"],"advertisements":["title_bn VARCHAR","translation_status VARCHAR DEFAULT 'pending'"],"education_updates":["title_bn VARCHAR","translation_status VARCHAR DEFAULT 'pending'","district_id VARCHAR"],"government_schemes":["title_bn VARCHAR","translation_status VARCHAR DEFAULT 'pending'","district_id VARCHAR"],"users":["auth_provider VARCHAR DEFAULT 'local'","provider_id VARCHAR","email_verified BOOLEAN DEFAULT FALSE","avatar_url VARCHAR"],"password_reset_tokens":["kind VARCHAR DEFAULT 'reset'"]}
  with engine.begin() as c:
   for tbl,cols in wanted.items():
    if not insp.has_table(tbl): continue
@@ -38,6 +63,10 @@ def _add_columns():
    try: c.execute(text(f"DROP TABLE IF EXISTS {t}"))
    except Exception: pass
 def seed(db):
+ # Clear previously scraped descriptions/photos from automated news records.
+ for n in db.query(M.News).filter(M.News.source_id!=None).all():
+  n.summary=None; n.summary_bn=None; n.image_url=None; n.image_source=None
+  n.image_credit=None; n.image_alt_text=None; n.image_status="missing"; n.image_permission_status="not_requested"
  if not db.query(M.District).first():
   for n,bn,sl,hq,web in DISTRICTS: db.add(M.District(name=n,name_bn=bn,slug=sl,headquarters=hq,official_website=web))
  else:
@@ -51,7 +80,9 @@ def seed(db):
   if not db.query(M.Category).filter_by(kind="advertisement",slug=s).first(): db.add(M.Category(kind="advertisement",name=c,slug=s))
  db.query(M.Category).filter_by(kind="business").delete()
  for name,url,kind,method,trust in SOURCES:
-  if not db.query(M.Source).filter_by(url=url).first(): db.add(M.Source(name=name,url=url,kind=kind,method=method,trust=trust,enabled=True,notes="Verify robots/terms before enabling in production."))
+  existing=db.query(M.Source).filter_by(url=url).first()
+  if not existing: db.add(M.Source(name=name,url=url,kind=kind,method=method,trust=trust,enabled=kind!="news" or name=="Tripura Government Portal",notes="News collection is metadata only. Review source terms before enabling any publisher."))
+  elif kind=="news" and name!="Tripura Government Portal": existing.enabled=False
  db.flush()
  # District boundaries from bundled GeoJSON (source documented in file properties)
  try:
@@ -68,16 +99,7 @@ def seed(db):
     clat=sum(p[1] for p in coords)/len(coords) if coords else None; clon=sum(p[0] for p in coords)/len(coords) if coords else None
     ex=db.query(M.DistrictBoundary).filter_by(district_id=d.id).first()
     if not ex: db.add(M.DistrictBoundary(district_id=d.id,geojson=f,source=f["properties"].get("source"),centroid_lat=clat,centroid_lon=clon))
-  # Verified YouTube channels (IDs verified against live channel pages during upgrade)
-  for name,cid,handle in YOUTUBE_SEED:
-   if not db.query(M.YoutubeChannel).filter_by(channel_id=cid).first(): db.add(M.YoutubeChannel(slug=slugify(name),channel_id=cid,name=name,handle=handle,enabled=True))
-  extra=os.getenv("YOUTUBE_CHANNEL_IDS","")
-  for part in extra.split(","):
-   part=part.strip()
-   if not part: continue
-   cid=part.split("|")[0]; nm=part.split("|")[1] if "|" in part else cid
-   if cid and not db.query(M.YoutubeChannel).filter_by(channel_id=cid).first(): db.add(M.YoutubeChannel(slug=slugify(nm),channel_id=cid,name=nm,enabled=True))
- except Exception as e: print("boundary/youtube seed:",e)
+ except Exception as e: print("boundary seed:",e)
  email=os.getenv("ADMIN_EMAIL"); pw=os.getenv("ADMIN_PASSWORD")
  if email and pw and not db.query(M.User).filter_by(email=email).first(): db.add(M.User(email=email,name="Tripura Index Admin",password_hash=hash_pw(pw),role="admin"))
  db.commit()
@@ -89,39 +111,29 @@ async def lifespan(app):
  M.Base.metadata.create_all(engine); _add_columns(); db=SessionLocal()
  try: seed(db)
  finally: db.close()
- if os.getenv("ENABLE_SCHEDULER","false").lower()=="true":
+ ingestion.seed_sources()
+ sch=None
+ if os.getenv("ENABLE_SCHEDULER","true").lower()=="true" and inngest_integration.client is None:
   try:
    from apscheduler.schedulers.background import BackgroundScheduler
    sch=BackgroundScheduler()
    def run_collect():
-    d=SessionLocal()
-    try:
-     for s in d.query(M.Source).filter(M.Source.enabled==True).all():
-      if s.kind=="news": collect_news_source(d,s)
-      elif s.kind=="jobs": collect_job_source(d,s)
-     sync_calendar_all(d); translate_pending(d,30)
-    finally: d.close()
-   def run_yt():
-    d=SessionLocal()
-    try: sync_youtube(d)
-    finally: d.close()
-   def run_expire():
-    d=SessionLocal()
-    try: expire_jobs_db(d)
-    finally: d.close()
-   sch.add_job(run_collect,"interval",minutes=int(os.getenv("SCHEDULE_MINUTES","30")),id="collect")
-   sch.add_job(run_yt,"interval",hours=int(os.getenv("YOUTUBE_SYNC_HOURS","2")),id="youtube")
-   sch.add_job(run_expire,"interval",hours=24,id="expire")
+    ingestion.enqueue_due()
+    ingestion.run_pending(50,4)
+   sch.add_job(run_collect,"interval",minutes=1,id="collect",max_instances=1,coalesce=True,misfire_grace_time=60,next_run_time=datetime.datetime.now(datetime.timezone.utc))
+   sch.add_job(ingestion_maintenance,"interval",hours=24,id="expire")
    sch.start(); app.state.scheduler=sch
   except Exception as e: print("scheduler failed",e)
- yield
+ try: yield
+ finally:
+  if sch and sch.running: sch.shutdown(wait=False)
 app=FastAPI(title="Tripura Index API",version="2.0.0",lifespan=lifespan)
 app.add_middleware(CORSMiddleware,allow_origins=os.getenv("CORS_ORIGINS","http://localhost:3000").split(","),allow_credentials=True,allow_methods=["*"],allow_headers=["*"])
 # Lightweight rate limiting (per-IP, in-memory; use gateway limiter in production)
 class RateLimit:
  def __init__(self,app): self.app=app; self.hits=collections.defaultdict(list)
  async def __call__(self,scope,receive,send):
-  path=scope.get("path",""); is_auth=path.startswith(("/api/auth/login","/api/auth/register","/api/auth/forgot"))
+  path=scope.get("path",""); is_auth=path.startswith(("/api/auth/login","/api/auth/register","/api/auth/forgot","/api/auth/google","/api/auth/neon/","/api/auth/session"))
   if scope.get("type")=="http" and (path.startswith(("/api/ask","/api/recruitment")) or is_auth):
    ip=(scope.get("client") or ("?",0))[0]; now=time.time(); lst=[t for t in self.hits[(ip,path)] if now-t<60]; lst.append(now); self.hits[(ip,path)]=lst
    if len(lst)>(10 if is_auth else 30):
@@ -141,7 +153,10 @@ def ser(o):
  return out
 def dslug(db,did):
  if not did: return None
- d=db.get(M.District,did); return d.slug if d else None
+ slugs=db.info.setdefault('district_slugs',{})
+ if did not in slugs:
+  d=db.get(M.District,did); slugs[did]=d.slug if d else None
+ return slugs[did]
 def district_ids_for(db,kind,item):
  """Primary district + junction districts."""
  ids=set()
@@ -159,18 +174,22 @@ def in_district(db,kind,model,district_slug):
 def job_status(j):
  today=datetime.date.today()
  if j.status=="expired" or (j.deadline and j.deadline<today): return "closed"
- if j.deadline and (j.deadline-today).days<=7: return "closing-soon"
  if j.application_start and j.application_start>today: return "upcoming"
+ if not j.deadline: return "deadline-unknown"
+ if (j.deadline-today).days<=7: return "closing-soon"
  return "applications-open"
+@app.get("/health",include_in_schema=False)
 @app.get("/api/health")
 def health(db:Session=Depends(get_db)):
- return {"ok":True,"service":"tripura-index","version":"2.0.0","time":datetime.datetime.now(datetime.timezone.utc).isoformat(),"counts":{"news":db.query(M.News).count(),"jobs":db.query(M.Job).count(),"ads":db.query(M.Ad).count(),"videos":db.query(M.Video).count(),"districts":db.query(M.District).count()}}
+ return {"ok":True,"service":"tripura-index","version":"2.0.0","time":datetime.datetime.now(datetime.timezone.utc).isoformat(),"counts":{"news":db.query(M.News).count(),"jobs":db.query(M.Job).count(),"ads":db.query(M.Ad).count(),"districts":db.query(M.District).count()}}
 @app.get("/api/districts")
 def districts(db:Session=Depends(get_db)):
- out=[]
- for d in db.query(M.District).all():
-  out.append({**ser(d),"news_count":db.query(M.News).filter(M.News.status=="published",in_district(db,"news",M.News,d.slug)).count(),"jobs_count":db.query(M.Job).filter(M.Job.status=="published",in_district(db,"jobs",M.Job,d.slug)).count(),"ads_count":db.query(M.Ad).filter_by(district_id=d.id,status="approved").count()})
- return out
+ def counts(model,junction,foreign_key):
+  links=select(model.district_id.label('district_id'),model.id.label('item_id')).where(model.status=='published',model.district_id!=None).union(select(junction.district_id,getattr(junction,foreign_key)).join(model,getattr(junction,foreign_key)==model.id).where(model.status=='published')).subquery()
+  return dict(db.query(links.c.district_id,func.count()).group_by(links.c.district_id).all())
+ news=counts(M.News,M.NewsDistrict,'news_id'); jobs=counts(M.Job,M.JobDistrict,'job_id')
+ ads=dict(db.query(M.Ad.district_id,func.count()).filter_by(status='approved').group_by(M.Ad.district_id).all())
+ return [{**ser(d),'news_count':news.get(d.id,0),'jobs_count':jobs.get(d.id,0),'ads_count':ads.get(d.id,0)} for d in db.query(M.District).all()]
 @app.get("/api/districts/boundaries")
 def boundaries(db:Session=Depends(get_db)):
  feats=[]
@@ -228,55 +247,97 @@ def news_list(q:str=None,district:str=None,category:str=None,skip:int=0,limit:in
   f=in_district(db,"news",M.News,district)
   if f is not None: query=query.filter(f)
  if q: query=query.filter(or_(M.News.title.ilike(f"%{q}%"),M.News.title_bn.ilike(f"%{q}%"),M.News.summary.ilike(f"%{q}%")))
- items=query.order_by(M.News.published_at.desc().nullslast(),M.News.created_at.desc()).offset(skip).limit(limit).all()
- return {"items":[{**ser(n),"district_slug":dslug(db,n.district_id)} for n in items],"total":query.count()}
+ items=query.order_by(func.coalesce(M.News.published_at,M.News.created_at).desc(),M.News.created_at.desc(),M.News.id.desc()).offset(skip).limit(limit).all()
+ slugs={d.id:d.slug for d in db.query(M.District).all()}
+ return {"items":[{**ser(n),"district_slug":slugs.get(n.district_id)} for n in items],"total":query.count()}
 @app.get("/api/news-by-slug/{slug}")
 def news_one(slug:str,db:Session=Depends(get_db)):
- n=db.query(M.News).filter_by(slug=slug).first()
+ n=db.query(M.News).filter_by(slug=slug,status="published").first()
  if not n: raise HTTPException(404,"News not found")
  rel=db.query(M.News).filter(M.News.id!=n.id,M.News.status=="published",or_(M.News.category==n.category,M.News.district_id==n.district_id)).limit(6).all()
  return {**ser(n),"district_slug":dslug(db,n.district_id),"district_slugs":sorted({dslug(db,x) for x in district_ids_for(db,"news",n) if x}),"related":[{**ser(r),"district_slug":dslug(db,r.district_id)} for r in rel]}
+def job_summary(db,j,slugs=None):
+ return {**ser(j),"district_slug":slugs.get(j.district_id) if slugs is not None else dslug(db,j.district_id),"computed_status":job_status(j),"categories":job_categories(j),"notice_type":notice_type(j)}
+
+def published_notices(db):
+ # Exclude legacy document labels, procurement invitations and study material
+ # before counting and paginating. Keep original records available for review.
+ title=func.lower(func.trim(M.Job.title))
+ return db.query(M.Job).filter(M.Job.status=="published",
+  ~title.in_(["view/download","view more","download","previous recruitment advertisement","recruitment openings","defence research and development organisation"]),
+  ~or_(*(title.like(prefix+"%") for prefix in ("notice inviting quotation","quotation invites for","syllabus for","hiring of maruti"))))
+
+@app.get("/api/job-categories")
+def recruitment_categories(db:Session=Depends(get_db)):
+ cached=cache.get_json('job-category-counts-v2') if cache.configured else None
+ if cached is not None and 'totals' in cached: return cached
+ counts,totals=category_statistics(published_notices(db).all())
+ counts["education"]=db.query(M.Education).filter(M.Education.status=="published").count()
+ totals["education"]=counts["education"]
+ result={"counts":counts,"totals":totals}
+ if cache.configured: cache.set_json('job-category-counts-v2',result,ttl=60)
+ return result
+
 @app.get("/api/jobs")
-def jobs(type:str=None,district:str=None,q:str=None,qualification:str=None,skip:int=0,limit:int=20,db:Session=Depends(get_db)):
- query=db.query(M.Job).filter(M.Job.status=="published")
+def jobs(type:str=None,district:str=None,q:str=None,qualification:str=None,category:str=None,active:bool=False,closing:bool=False,skip:int=0,limit:int=20,db:Session=Depends(get_db)):
+ if category and category not in JOB_CATEGORIES: raise HTTPException(400,"Unknown recruitment category")
+ if skip<0 or limit<1 or limit>200: raise HTTPException(400,"Use skip >= 0 and limit between 1 and 200")
+ query=published_notices(db)
  if type and type!="all": query=query.filter(M.Job.job_type==type)
  if qualification: query=query.filter(M.Job.qualification.ilike(f"%{qualification}%"))
  if district:
   f=in_district(db,"jobs",M.Job,district)
-  if f is not None: query=query.filter(f)
- if q: query=query.filter(or_(M.Job.title.ilike(f"%{q}%"),M.Job.title_bn.ilike(f"%{q}%"),M.Job.organization.ilike(f"%{q}%")))
- items=query.order_by(M.Job.deadline.asc().nullslast(),M.Job.created_at.desc()).offset(skip).limit(limit).all()
- return {"items":[{**ser(j),"district_slug":dslug(db,j.district_id),"computed_status":job_status(j)} for j in items],"total":query.count()}
+  if f is None: return {"items":[],"total":0}
+  query=query.filter(f)
+ if q: query=query.filter(or_(M.Job.title.ilike(f"%{q}%"),M.Job.title_bn.ilike(f"%{q}%"),M.Job.organization.ilike(f"%{q}%"),M.Job.location.ilike(f"%{q}%")))
+ query=query.order_by(M.Job.created_at.desc(),M.Job.id.desc())
+ if category or active or closing:
+  today=datetime.date.today()
+  records=[j for j in query.all() if (not category or category in job_categories(j)) and (not (active or closing) or is_active(j,today)) and (not closing or j.deadline<=today+datetime.timedelta(days=7))]
+  items=records[skip:skip+limit]; total=len(records)
+ else:
+  total=query.count(); items=query.offset(skip).limit(limit).all()
+ slugs={d.id:d.slug for d in db.query(M.District).all()}
+ return {"items":[job_summary(db,j,slugs) for j in items],"total":total}
 @app.get("/api/jobs-by-slug/{slug}")
 def job_one(slug:str,db:Session=Depends(get_db)):
- j=db.query(M.Job).filter_by(slug=slug).first()
+ j=db.query(M.Job).filter(M.Job.slug==slug,M.Job.status.in_(["published","expired"])).first()
  if not j: raise HTTPException(404,"Job not found")
  docs=db.query(M.OfficialDocument).filter_by(job_id=j.id).all()
  ups=db.query(M.JobUpdate).filter_by(job_id=j.id).order_by(M.JobUpdate.created_at.desc()).all()
  evs=db.query(M.RecruitmentEvent).filter_by(job_id=j.id).all()
- return {**ser(j),"district_slug":dslug(db,j.district_id),"district_slugs":sorted({dslug(db,x) for x in district_ids_for(db,"jobs",j) if x}),"computed_status":job_status(j),"updates":[ser(u) for u in ups],"documents":[ser(x) for x in docs],"calendar_events":[ser(e) for e in evs]}
+ return {**job_summary(db,j),"district_slugs":sorted({dslug(db,x) for x in district_ids_for(db,"jobs",j) if x}),"updates":[ser(u) for u in ups],"documents":[ser(x) for x in docs],"calendar_events":[ser(e) for e in evs]}
 @app.get("/api/recruitment-calendar")
 def recruitment_calendar(month:str=None,from_date:str=None,to_date:str=None,type:str=None,org:str=None,district:str=None,qualification:str=None,q:str=None,db:Session=Depends(get_db)):
- # Materialize idempotently so calendar always reflects current job deadlines
- try: sync_calendar_all(db)
- except Exception: db.rollback()
- jobs=db.query(M.Job).filter(M.Job.status.in_(["published","pending"])).all()
+ # Opening/closing dates come directly from current job fields. Ingestion,
+ # manual writes and maintenance materialize history; a public GET never needs
+ # to resynchronize every job or perform one remote query per record.
+ jobs=db.query(M.Job).filter(M.Job.status.in_(["published","expired"])).all()
+ ids=[j.id for j in jobs]
+ saved=collections.defaultdict(list)
+ for event in db.query(M.RecruitmentEvent).filter(M.RecruitmentEvent.job_id.in_(ids)).order_by(M.RecruitmentEvent.created_at.desc()).all(): saved[event.job_id].append(event)
+ slugs={d.id:d.slug for d in db.query(M.District).all()}
+ linked=collections.defaultdict(set)
+ if district:
+  for link in db.query(M.JobDistrict).filter(M.JobDistrict.job_id.in_(ids)).all(): linked[link.job_id].add(slugs.get(link.district_id))
  events=[]; seen=set()
  def add(job,kind,dt,prev=None):
   key=(job.id,kind,str(dt))
   if key in seen or not dt: return
   seen.add(key)
-  events.append({"id":f"{job.id}:{kind}:{dt}","job_id":job.id,"slug":job.slug,"kind":kind,"date":str(dt),"previous_date":str(prev) if prev else None,"title":job.title,"organization":job.organization,"job_type":job.job_type,"qualification":job.qualification,"vacancies":job.vacancies,"district_slug":dslug(db,job.district_id),"deadline":str(job.deadline) if job.deadline else None,"application_start":str(job.application_start) if job.application_start else None,"status":job_status(job),"apply_url":job.apply_url,"notification_url":job.notification_url,"verified_at":job.last_verified_at.isoformat() if job.last_verified_at else None})
+  events.append({"id":f"{job.id}:{kind}:{dt}","job_id":job.id,"slug":job.slug,"kind":kind,"date":str(dt),"previous_date":str(prev) if prev else None,"title":job.title,"organization":job.organization,"job_type":job.job_type,"qualification":job.qualification,"vacancies":job.vacancies,"district_slug":slugs.get(job.district_id),"deadline":str(job.deadline) if job.deadline else None,"application_start":str(job.application_start) if job.application_start else None,"status":job_status(job),"apply_url":job.apply_url,"notification_url":job.notification_url,"verified_at":job.last_verified_at.isoformat() if job.last_verified_at else None})
  for j in jobs:
+  if notice_type(j)!="recruitment": continue
   if type and type!="all" and j.job_type!=type: continue
   if org and org.lower() not in (j.organization or "").lower(): continue
   if qualification and qualification.lower() not in (j.qualification or "").lower(): continue
   if q and q.lower() not in ((j.title or "")+(j.organization or "")).lower(): continue
   if district:
-   slugs={dslug(db,x) for x in district_ids_for(db,"jobs",j)}
-   if district not in slugs: continue
-  add(j,"opening",j.application_start); add(j,"closing",j.deadline)
-  for e in db.query(M.RecruitmentEvent).filter_by(job_id=j.id).all():
+   if district not in linked[j.id]|{slugs.get(j.district_id)}: continue
+  for kind,day in (("opening",j.application_start),("closing",j.deadline)):
+   previous=next((e.previous_date for e in saved[j.id] if e.kind==kind and e.event_date==day),None)
+   add(j,kind,day,previous)
+  for e in saved[j.id]:
    if e.kind in ("opening","closing"): continue
    add(j,e.kind,e.event_date,e.previous_date)
  def inrange(ev):
@@ -298,7 +359,7 @@ def ads_list(category:str=None,district:str=None,placement:str=None,skip:int=0,l
  return {"items":[{**ser(a),"district_slug":dslug(db,a.district_id)} for a in query.order_by(M.Ad.created_at.desc()).offset(skip).limit(limit).all()],"total":query.count()}
 @app.get("/api/advertisements-by-slug/{slug}")
 def ad_one(slug:str,db:Session=Depends(get_db)):
- a=db.query(M.Ad).filter_by(slug=slug).first()
+ a=db.query(M.Ad).filter_by(slug=slug,status="approved").first()
  if not a: raise HTTPException(404,"Advertisement not found")
  return {**ser(a),"district_slug":dslug(db,a.district_id)}
 @app.post("/api/ads/{slug}/events")
@@ -310,31 +371,6 @@ def ad_event(slug:str,payload:dict,db:Session=Depends(get_db)):
  elif kind=="impression": a.impressions=(a.impressions or 0)+1
  elif kind=="enquiry": a.enquiries=(a.enquiries or 0)+1
  db.add(M.AdEvent(ad_id=a.id,kind=kind)); db.commit(); return {"ok":True}
-@app.get("/api/videos")
-def videos(category:str=None,channel:str=None,lang:str=None,q:str=None,district:str=None,skip:int=0,limit:int=24,db:Session=Depends(get_db)):
- query=db.query(M.Video).filter_by(status="published")
- if category: query=query.filter(M.Video.category==category)
- if channel: query=query.filter(M.Video.channel_slug==channel)
- if lang: query=query.filter(M.Video.language==lang)
- if district:
-  f=in_district(db,"news",M.Video,district)
-  if f is not None: query=query.filter(M.Video.district_id==db.query(M.District).filter_by(slug=district).first().id)
- if q: query=query.filter(or_(M.Video.title.ilike(f"%{q}%"),M.Video.title_bn.ilike(f"%{q}%")))
- items=query.order_by(M.Video.published_at.desc().nullslast()).offset(skip).limit(limit).all()
- return {"items":[{**ser(v),"district_slug":dslug(db,v.district_id)} for v in items],"total":query.count(),"channels":[ser(c) for c in db.query(M.YoutubeChannel).filter_by(enabled=True).all()]}
-@app.get("/api/videos-by-id/{vid}")
-def video_one(vid:str,db:Session=Depends(get_db)):
- v=db.query(M.Video).filter(or_(M.Video.youtube_id==vid,M.Video.slug==vid)).first()
- if not v: raise HTTPException(404,"Video not found")
- return {**ser(v),"district_slug":dslug(db,v.district_id)}
-@app.get("/api/videos/channel/{slug}")
-def video_channel(slug:str,db:Session=Depends(get_db)):
- ch=db.query(M.YoutubeChannel).filter_by(slug=slug).first()
- if not ch: raise HTTPException(404,"Channel not found")
- items=db.query(M.Video).filter_by(channel_slug=slug,status="published").order_by(M.Video.published_at.desc().nullslast()).all()
- return {"channel":ser(ch),"videos":[ser(v) for v in items]}
-@app.get("/api/youtube-channels")
-def yt_channels(db:Session=Depends(get_db)): return [ser(c) for c in db.query(M.YoutubeChannel).all()]
 @app.get("/api/education")
 def edu(district:str=None,db:Session=Depends(get_db)):
  q=db.query(M.Education).filter_by(status="published")
@@ -346,6 +382,11 @@ def edu(district:str=None,db:Session=Depends(get_db)):
 def schemes(db:Session=Depends(get_db)): return [ser(v) for v in db.query(M.Scheme).filter_by(status="published").all()]
 @app.get("/api/events")
 def events(db:Session=Depends(get_db)): return [ser(v) for v in db.query(M.EventItem).filter_by(status="published").all()]
+
+@app.get("/api/tourism")
+def tourism_destinations(db: Session = Depends(get_db)):
+ query = db.query(M.TouristSpot).filter_by(status="published")
+ return {"items": [ser(place) for place in query.order_by(M.TouristSpot.title, M.TouristSpot.id).all()]}
 @app.get("/api/search")
 def search(q:str="",type:str="all",district:str=None,skip:int=0,limit:int=30,db:Session=Depends(get_db)):
  if not q.strip(): return {"items":[],"total":0}
@@ -357,8 +398,6 @@ def search(q:str="",type:str="all",district:str=None,skip:int=0,limit:int=30,db:
   for n in qq.limit(10): add("news",n.title_bn or n.title,n.slug,n.summary,f"/news/{n.slug}")
  if type in ("all","jobs"):
   for j in db.query(M.Job).filter(M.Job.status=="published",or_(M.Job.title.ilike(like),M.Job.title_bn.ilike(like),M.Job.organization.ilike(like))).limit(10): add("jobs",j.title,j.slug,f"{j.organization or ''} Deadline: {j.deadline or 'Not specified'}",f"/jobs/{j.slug}")
- if type in ("all","videos"):
-  for v in db.query(M.Video).filter(M.Video.status=="published",M.Video.title.ilike(like)).limit(10): add("video",v.title,v.youtube_id or v.slug,v.channel,f"/videos/{v.youtube_id or v.slug}")
  if type in ("all","education"):
   for e in db.query(M.Education).filter(M.Education.status=="published",M.Education.title.ilike(like)).limit(5): add("education",e.title,e.slug,e.summary,"/education")
  if type in ("all","schemes"):
@@ -390,7 +429,9 @@ def tool_jobs(db,q,dslug,qual=None):
   f=in_district(db,"jobs",M.Job,dslug)
   if f is not None: qq=qq.filter(f)
  if qual: qq=qq.filter(M.Job.qualification.ilike(f"%{qual}%"))
- if q and len(q)>3: qq=qq.filter(or_(M.Job.title.ilike(f"%{q}%"),M.Job.organization.ilike(f"%{q}%")))
+ if q and len(q)>2:
+  terms=[t for t in q.split() if len(t)>2]
+  if terms: qq=qq.filter(or_(*[or_(M.Job.title.ilike(f"%{t}%"),M.Job.organization.ilike(f"%{t}%")) for t in terms]))
  return qq.order_by(M.Job.deadline.asc().nullslast()).limit(8).all()
 def run_ask(payload,db):
  q=(payload.get("q") or payload.get("question") or "").strip()
@@ -404,12 +445,14 @@ def run_ask(payload,db):
  news=tool_news(db,"",dslug,week) if intent in ("news","mixed","district") else (tool_news(db,q.split()[0] if q else "",dslug) if intent=="jobs" else [])
  jobs=[specific] if specific else (tool_jobs(db,"",dslug,qual) if intent in ("jobs","mixed") else [])
  if intent=="jobs" and not specific and len(q)>10:
-  alt=tool_jobs(db,q.split()[-1],dslug,qual)
-  if alt: jobs=alt
+  _stop={"which","what","is","the","are","for","in","tripura","jobs","job","open","available","show","latest","government","govt","any","please","tell","me","about","this","that","কী","আছে"}
+  _kws=[w for w in re.findall(r"[a-z0-9\-]+",q.lower()) if w not in _stop and len(w)>2]
+  if _kws:
+   alt=tool_jobs(db," ".join(_kws),dslug,qual)
+   if alt: jobs=alt
  ads=db.query(M.Ad).filter_by(status="approved").limit(5).all() if intent=="ads" else []
  edu=db.query(M.Education).filter_by(status="published").limit(5).all() if intent=="education_schemes" else []
  schemes=db.query(M.Scheme).filter_by(status="published").limit(5).all() if intent=="education_schemes" else []
- vids=db.query(M.Video).filter_by(status="published").order_by(M.Video.published_at.desc().nullslast()).limit(4).all() if intent=="videos" else []
  sources=[]
  for n in news: sources.append({"type":"news","title":n.title,"url":f"/news/{n.slug}","meta":f"{n.publisher or ''} · {n.published_at.date() if n.published_at else ''} · {n.source_url}"})
  for j in jobs:
@@ -417,18 +460,13 @@ def run_ask(payload,db):
  for a in ads: sources.append({"type":"advertisement","title":a.title,"url":f"/advertisements/{a.slug}","meta":"Sponsored"})
  for e in edu: sources.append({"type":"education","title":e.title,"url":e.source_url or "/education","meta":e.organization or ""})
  for s in schemes: sources.append({"type":"scheme","title":s.title,"url":s.official_url or "/schemes","meta":"Government scheme"})
- for v in vids: sources.append({"type":"video","title":v.title,"url":f"/videos/{v.youtube_id}","meta":v.channel or ""})
  evidence="\n".join([f"[{s['type']}] {s['title']} — {s['url']} — {s['meta']}" for s in sources])
  if specific:
   doc=db.query(M.OfficialDocument).filter_by(job_id=specific.id).first()
   excerpt=doc.text_excerpt if doc else ((specific.evidence or {}).get("text_excerpt") or "")
   evidence+=f"\nOfficial notification excerpt for {specific.title}:\n{excerpt[:6000]}"
  ai_answer=provider_chat(q,evidence,lang) if evidence.strip() else None
- answer=ai_answer or answer_from_records(q,news,jobs,ads,lang)
- if not ai_answer and intent=="education_schemes" and (edu or schemes):
-  lines=[f"Education: {e.title} — {e.source_url or '/education'}" for e in edu]+[f"Scheme: {s.title} — {s.official_url or '/schemes'}" for s in schemes]
-  answer=("যাচাইকৃত Tripura Index রেকর্ড অনুযায়ী:\n" if lang=="bn" else "Based on verified Tripura Index records:\n")+"\n".join(lines)
- # Append structured source cards line for fallback transparency
+ answer=ai_answer or answer_from_records(q,news,jobs,ads,lang,edu,schemes)
  return {"answer":answer,"sources":sources,"district":dslug,"lang":lang,"intent":intent,"provider":bool(ai_answer)}
 @app.post("/api/ask")
 def ask(payload:dict,request:Request,authorization:str|None=Header(None),db:Session=Depends(get_db)):
@@ -464,6 +502,8 @@ def conversations(authorization:str=Header(...),db:Session=Depends(get_db)):
 class AuthIn(BaseModel): email:str; password:str; name:str|None=None
 def _frontend_url(): return (os.getenv("FRONTEND_URL") or os.getenv("NEXT_PUBLIC_SITE_URL","http://localhost:3000")).rstrip("/")
 def _cookie_secure(): return os.getenv("AUTH_COOKIE_SECURE","").lower()=="true" or _frontend_url().startswith("https://")
+neon_google=NeonGoogle(_frontend_url,_cookie_secure)
+direct_google=DirectGoogle(_frontend_url,_cookie_secure)
 def _set_session(resp,user):
  resp.set_cookie("ti_session",token(user),httponly=True,samesite="lax",secure=_cookie_secure(),path="/",max_age=30*86400); return resp
 def _auth_json(user):
@@ -487,7 +527,8 @@ def _make_token(db,user,kind,hours):
 _LOGIN_FAILS={}
 @app.get("/api/auth/providers")
 def auth_providers():
- return {"email":True,"google":bool(os.getenv("GOOGLE_CLIENT_ID") or os.getenv("NEXT_PUBLIC_GOOGLE_CLIENT_ID")),"apple":bool(os.getenv("APPLE_CLIENT_ID") or os.getenv("NEXT_PUBLIC_APPLE_CLIENT_ID"))}
+ selected=google_auth_mode()
+ return {"email":True,"google":neon_auth_configured() if selected=='neon' else direct_google_configured(),"google_mode":selected,"neon_google_available":neon_auth_configured(),"apple":bool(os.getenv("APPLE_CLIENT_ID") or os.getenv("NEXT_PUBLIC_APPLE_CLIENT_ID"))}
 @app.get("/api/auth/diagnostics")
 def auth_diagnostics(db:Session=Depends(get_db)):
  if os.getenv("ENVIRONMENT","development").lower()=="production": raise HTTPException(404,"Diagnostics are disabled in production")
@@ -544,17 +585,11 @@ def _oauth_user(db,provider,sub,email,name,avatar=None):
 def _oauth_response(u): return _set_session(_auth_json(u),u)
 @app.post("/api/auth/google")
 def google_auth(payload:dict,db:Session=Depends(get_db)):
- import httpx
- cid=os.getenv("GOOGLE_CLIENT_ID") or os.getenv("NEXT_PUBLIC_GOOGLE_CLIENT_ID","")
- if not cid: raise HTTPException(503,"Google sign-in is not configured on the server yet. Set GOOGLE_CLIENT_ID (free Google Cloud OAuth client).")
+ if google_auth_mode()!='direct' or not direct_google_configured(): raise HTTPException(503,"Direct Google sign-in is not enabled")
  cred=payload.get("credential") or payload.get("id_token") or ""
  if not cred: raise HTTPException(400,"Missing Google credential")
- try:
-  r=httpx.get("https://oauth2.googleapis.com/tokeninfo",params={"id_token":cred},timeout=20); r.raise_for_status(); info=r.json()
- except Exception: raise HTTPException(401,"Invalid Google credential")
- if info.get("aud")!=cid: raise HTTPException(401,"Google credential audience mismatch")
- if str(info.get("email_verified")).lower() not in ("true","1"): raise HTTPException(401,"Google email not verified")
- u=_oauth_user(db,"google",info.get("sub"),info.get("email"),info.get("name"),info.get("picture"))
+ info=direct_google.verify(cred)
+ u=direct_google.resolve_user(db,info)
  return _oauth_response(u)
 _APPLE_KEYS={"at":0,"keys":{}}
 @app.post("/api/auth/apple")
@@ -595,17 +630,11 @@ def _state_pop(state,cookie_state,kind):
  if cookie_state and cookie_state!=state: return None
  return rec
 def _google_callback_url(request):
- return os.getenv("GOOGLE_CALLBACK_URL") or str(request.base_url).rstrip("/")+"/api/auth/google/callback"
+ return direct_google.callback(request)
 def _google_exchange(code,verifier,redirect_uri):
- import httpx
- r=httpx.post("https://oauth2.googleapis.com/token",data={"code":code,"client_id":os.getenv("GOOGLE_CLIENT_ID") or os.getenv("NEXT_PUBLIC_GOOGLE_CLIENT_ID",""),"client_secret":os.getenv("GOOGLE_CLIENT_SECRET",""),"redirect_uri":redirect_uri,"grant_type":"authorization_code","code_verifier":verifier},timeout=30); r.raise_for_status(); return r.json()
+ return direct_google.exchange_code(code,verifier,redirect_uri)
 def _google_verify(id_token):
- import httpx
- cid=os.getenv("GOOGLE_CLIENT_ID") or os.getenv("NEXT_PUBLIC_GOOGLE_CLIENT_ID","")
- r=httpx.get("https://oauth2.googleapis.com/tokeninfo",params={"id_token":id_token},timeout=20); r.raise_for_status(); info=r.json()
- if info.get("aud")!=cid or info.get("iss") not in ("accounts.google.com","https://accounts.google.com"): raise ValueError("bad audience/issuer")
- if str(info.get("email_verified")).lower() not in ("true","1"): raise ValueError("email not verified")
- return info
+ return direct_google.verify(id_token)
 def _apple_claims(id_token):
  import httpx,time as _t
  from jose import jwt as _jwt, jwk as _jwk
@@ -627,26 +656,30 @@ def _apple_exchange(code,redirect_uri):
  import httpx
  r=httpx.post("https://appleid.apple.com/auth/token",data={"client_id":os.getenv("APPLE_CLIENT_ID") or os.getenv("NEXT_PUBLIC_APPLE_CLIENT_ID",""),"client_secret":_apple_client_secret(),"code":code,"grant_type":"authorization_code","redirect_uri":redirect_uri},timeout=30); r.raise_for_status(); return r.json()
 @app.get("/api/auth/google/login")
-def google_login(request:Request,next:str=None):
- cid=os.getenv("GOOGLE_CLIENT_ID") or os.getenv("NEXT_PUBLIC_GOOGLE_CLIENT_ID","")
- if not cid: return RedirectResponse(_frontend_url()+"/login?error=google_not_configured")
- state,nonce,verifier,challenge=_state_start("google",next or "")
- from urllib.parse import urlencode
- q=urlencode({"client_id":cid,"redirect_uri":_google_callback_url(request),"response_type":"code","scope":"openid email profile","state":state,"nonce":nonce,"code_challenge":challenge,"code_challenge_method":"S256","access_type":"offline","prompt":"select_account"})
- resp=RedirectResponse("https://accounts.google.com/o/oauth2/v2/auth?"+q); resp.set_cookie("ti_oauth_state",state,httponly=True,samesite="lax",secure=_cookie_secure(),path="/",max_age=600); return resp
+def google_login(request:Request,next:str=None,db:Session=Depends(get_db)):
+ if google_auth_mode()=='neon': return neon_google.start(db,next or '/account')
+ return direct_google.start(db,request,next or '/account')
+@app.get('/api/auth/neon/login')
+def legacy_neon_login(next:str=None,db:Session=Depends(get_db)):
+ if not neon_auth_configured(): raise HTTPException(503,'Neon sign-in is not configured')
+ return neon_google.start(db,next or '/account')
 @app.get("/api/auth/google/callback")
-def google_callback(request:Request,code:str=None,state:str=None,error:str=None,ti_oauth_state:str|None=Cookie(None),db:Session=Depends(get_db)):
+def google_callback(request:Request,code:str=None,state:str=None,error:str=None,ti_google_state:str|None=Cookie(None),db:Session=Depends(get_db)):
  err_url=_frontend_url()+"/login?error=oauth_failed"
- if error or not code: return RedirectResponse(err_url)
- rec=_state_pop(state,ti_oauth_state,"google")
- if not rec: return RedirectResponse(_frontend_url()+"/login?error=invalid_state")
  try:
-  tok=_google_exchange(code,rec["verifier"],_google_callback_url(request)); info=_google_verify(tok["id_token"])
-  from jose import jwt as _jwt
-  if _jwt.get_unverified_claims(tok["id_token"]).get("nonce")!=rec["nonce"]: raise ValueError("nonce mismatch")
- except Exception: return RedirectResponse(err_url)
- u=_oauth_user(db,"google",info.get("sub"),info.get("email"),info.get("name"),info.get("picture"))
- resp=RedirectResponse(_frontend_url()+"/auth/complete?next="+rec["next"]); _set_session(resp,u); resp.delete_cookie("ti_oauth_state",path="/"); return resp
+  if error or not code: raise HTTPException(401,'oauth_failed')
+  u,next_path=direct_google.complete(db,state,ti_google_state,code,exchange=_google_exchange,verify=_google_verify)
+  from urllib.parse import urlencode
+  resp=RedirectResponse(_frontend_url()+'/auth/complete?'+urlencode({'next':next_path}),status_code=303)
+  _set_session(resp,u)
+ except HTTPException as exc:
+  key='account_link_required' if exc.status_code==409 else 'invalid_state' if exc.detail=='invalid_state' else 'oauth_failed'
+  resp=RedirectResponse(_frontend_url()+'/login?error='+key,status_code=303)
+ except Exception:
+  resp=RedirectResponse(err_url,status_code=303)
+ resp.delete_cookie(GOOGLE_STATE_COOKIE,path=GOOGLE_STATE_PATH)
+ resp.headers['Cache-Control']='no-store';resp.headers['Referrer-Policy']='no-referrer'
+ return resp
 @app.get("/api/auth/apple/login")
 def apple_login(request:Request,next:str=None):
  cid=os.getenv("APPLE_CLIENT_ID") or os.getenv("NEXT_PUBLIC_APPLE_CLIENT_ID","")
@@ -698,7 +731,7 @@ def reset_password(payload:dict,db:Session=Depends(get_db)):
  rec.used=True; db.commit(); return {"ok":True}
 def current_user(authorization:str|None=Header(None),ti_session:str|None=Cookie(None),db:Session=Depends(get_db)):
  raw=""
- if authorization and authorization.startswith("Bearer "): raw=authorization[7:]
+ if authorization and authorization.startswith("Bearer ") and authorization[7:].strip(): raw=authorization[7:].strip()
  elif ti_session: raw=ti_session
  if not raw: raise HTTPException(401,"Login required")
  pay=decode(raw)
@@ -706,7 +739,17 @@ def current_user(authorization:str|None=Header(None),ti_session:str|None=Cookie(
  u=db.get(M.User,pay["sub"])
  if not u: raise HTTPException(401,"User not found")
  return u
-def _me_payload(u,db): return {"id":u.id,"email":u.email,"name":u.name,"role":u.role,"lang":u.lang,"auth_provider":u.auth_provider or "local","email_verified":bool(u.email_verified),"avatar_url":u.avatar_url,"district_slug":dslug(db,u.district_id)}
+def _me_payload(u,db): return {"id":u.id,"email":u.email,"name":u.name,"role":u.role,"lang":u.lang,"auth_provider":u.auth_provider or "local","email_verified":bool(u.email_verified),"avatar_url":u.avatar_url,"district_slug":dslug(db,u.district_id),"google_linked":db.query(M.ExternalIdentity).filter_by(user_id=u.id,provider='google' if google_auth_mode()=='direct' else 'neon_google').first() is not None}
+@app.post('/api/auth/session')
+def auth_session(u=Depends(current_user)):
+ response=_oauth_response(u);response.headers['Cache-Control']='no-store';return response
+@app.post('/api/auth/google/link')
+def google_link(payload:dict,request:Request,u=Depends(current_user),db:Session=Depends(get_db)):
+ if google_auth_mode()!='direct': raise HTTPException(409,'Direct Google sign-in is not selected')
+ if request.headers.get('origin') and request.headers['origin']!=_frontend_url(): raise HTTPException(403,'Unexpected sign-in origin')
+ if u.auth_provider=='local' and not verify_pw(payload.get('password') or '',u.password_hash): raise HTTPException(401,'Enter your current password to link Google')
+ redirect=direct_google.start(db,request,'/account',u)
+ response=JSONResponse({'url':redirect.headers['location']});response.headers.append('set-cookie',redirect.headers['set-cookie']);response.headers['Cache-Control']='no-store';return response
 @app.get("/api/me")
 def me(u=Depends(current_user),db:Session=Depends(get_db)):
  return {"user":_me_payload(u,db),"bookmarks":[ser(b) for b in db.query(M.Bookmark).filter_by(user_id=u.id).all()]}
@@ -736,6 +779,8 @@ def delete_account(payload:dict=None,u=Depends(current_user),db:Session=Depends(
  db.query(M.Bookmark).filter_by(user_id=u.id).delete(); db.query(M.PasswordResetToken).filter_by(user_id=u.id).delete()
  db.query(M.AiMessage).filter(M.AiMessage.conversation_id.in_(db.query(M.AiConversation.id).filter_by(user_id=u.id))).delete(synchronize_session=False)
  db.query(M.AiConversation).filter_by(user_id=u.id).delete(); db.query(M.Notification).filter_by(user_id=u.id).delete(); db.query(M.NotificationSub).filter_by(user_id=u.id).delete()
+ db.query(M.ExternalIdentity).filter_by(user_id=u.id).delete(); db.query(M.AuthAttempt).filter_by(link_user_id=u.id).delete()
+ db.query(M.GoogleAuthAttempt).filter_by(link_user_id=u.id).delete()
  db.delete(u); db.commit()
  r=JSONResponse(content={"ok":True}); r.delete_cookie("ti_session",path="/"); return r
 @app.post("/api/bookmarks")
@@ -772,7 +817,7 @@ def admin_user(u=Depends(current_user)):
  return u
 @app.get("/api/admin/overview")
 def overview(u=Depends(admin_user),db:Session=Depends(get_db)):
- return {"news":db.query(M.News).count(),"pending_news":db.query(M.News).filter_by(status="pending").count(),"jobs":db.query(M.Job).count(),"pending_jobs":db.query(M.Job).filter_by(status="pending").count(),"ads_pending":db.query(M.Ad).filter_by(status="pending").count(),"ads_active":db.query(M.Ad).filter_by(status="approved").count(),"videos":db.query(M.Video).count(),"calendar_events":db.query(M.RecruitmentEvent).count(),"translation_coverage":translation_coverage(db),"sources":[ser(s) for s in db.query(M.Source).all()],"youtube_channels":[ser(c) for c in db.query(M.YoutubeChannel).all()],"logs":[ser(l) for l in db.query(M.Log).order_by(M.Log.created_at.desc()).limit(20)]}
+ return {"news":db.query(M.News).count(),"pending_news":db.query(M.News).filter_by(status="pending").count(),"jobs":db.query(M.Job).count(),"pending_jobs":db.query(M.Job).filter_by(status="pending").count(),"ads_pending":db.query(M.Ad).filter_by(status="pending").count(),"ads_active":db.query(M.Ad).filter_by(status="approved").count(),"calendar_events":db.query(M.RecruitmentEvent).count(),"translation_coverage":translation_coverage(db),"sources":[ser(s) for s in db.query(M.Source).all()],"logs":[ser(l) for l in db.query(M.Log).order_by(M.Log.created_at.desc()).limit(20)]}
 @app.get("/api/admin/sources")
 def src_list(u=Depends(admin_user),db:Session=Depends(get_db)): return [ser(s) for s in db.query(M.Source).all()]
 @app.post("/api/admin/sources")
@@ -784,22 +829,27 @@ def src_toggle(sid:str,u=Depends(admin_user),db:Session=Depends(get_db)):
  s=db.get(M.Source,sid)
  if not s: raise HTTPException(404)
  s.enabled=not s.enabled; db.commit(); return ser(s)
-@app.post("/api/admin/collect/{sid}")
-def collect_one(sid:str,u=Depends(admin_user),db:Session=Depends(get_db)):
+def dispatch_ingestion(background_tasks):
+ if inngest_integration.client is not None:
+  try: return inngest_integration.publish_pending()
+  except Exception: return {"mode":"outbox_pending","published":0}
+ if os.getenv("INGESTION_LOCAL_WORKER","false").lower()=="true":
+  background_tasks.add_task(ingestion.run_pending,100,2)
+  return {"mode":"local_background"}
+ return {"mode":"local_scheduler" if os.getenv("ENABLE_SCHEDULER","true").lower()=="true" else "waiting_for_configuration"}
+
+@app.post("/api/admin/collect/{sid}",status_code=202)
+def collect_one(sid:str,background_tasks:BackgroundTasks,u=Depends(admin_user),db:Session=Depends(get_db)):
  s=db.get(M.Source,sid)
  if not s: raise HTTPException(404)
- return collect_job_source(db,s) if s.kind=="jobs" else collect_news_source(db,s)
-@app.post("/api/admin/collect-all")
-def collect_all(u=Depends(admin_user),db:Session=Depends(get_db)):
- return [{"id":s.id,"name":s.name,"result":collect_job_source(db,s) if s.kind=="jobs" else collect_news_source(db,s)} for s in db.query(M.Source).filter(M.Source.enabled==True).all()]
-@app.post("/api/admin/sync-youtube")
-def sync_yt(u=Depends(admin_user),db:Session=Depends(get_db)): return sync_youtube(db)
-@app.post("/api/admin/youtube-channels")
-def yt_add(p:dict,u=Depends(admin_user),db:Session=Depends(get_db)):
- if not p.get("channel_id") or not p.get("name"): raise HTTPException(400,"channel_id and name required (verified IDs only)")
- slug=slugify(p["name"]); ex=db.query(M.YoutubeChannel).filter(or_(M.YoutubeChannel.channel_id==p["channel_id"],M.YoutubeChannel.slug==slug)).first()
- if ex: return ser(ex)
- c=M.YoutubeChannel(slug=slug,channel_id=p["channel_id"],name=p["name"],handle=p.get("handle"),enabled=True); db.add(c); db.commit(); db.refresh(c); return ser(c)
+ try: ingestion.register_source(sid)
+ except ValueError as exc: raise HTTPException(409,str(exc))
+ ids=ingestion.enqueue_due(source_ids=[sid],force=True)
+ return {"queued":len(ids),"task_ids":ids,**dispatch_ingestion(background_tasks)}
+@app.post("/api/admin/collect-all",status_code=202)
+def collect_all(background_tasks:BackgroundTasks,u=Depends(admin_user),db:Session=Depends(get_db)):
+ ids=ingestion.enqueue_due(force=True)
+ return {"queued":len(ids),"task_ids":ids,**dispatch_ingestion(background_tasks)}
 @app.post("/api/admin/translate-pending")
 def translate_ep(u=Depends(admin_user),db:Session=Depends(get_db)): return translate_pending(db,int(50))
 @app.get("/api/admin/translation-coverage")
@@ -808,12 +858,7 @@ def trans_cov(u=Depends(admin_user),db:Session=Depends(get_db)): return translat
 def sync_cal(u=Depends(admin_user),db:Session=Depends(get_db)): return sync_calendar_all(db)
 @app.post("/api/admin/backfill-images")
 def backfill_images(limit:int=20,u=Depends(admin_user),db:Session=Depends(get_db)):
- rows=db.query(M.News).filter(M.News.image_url==None,M.News.image_status!="checked_missing").order_by(M.News.created_at.desc()).limit(limit).all(); n=0
- for row in rows:
-  img,src,alt=fetch_article_image(row.source_url)
-  if img: row.image_url=img; row.image_source=src; row.image_alt_text=alt or row.title; row.image_status="found"; n+=1
-  else: row.image_status="checked_missing"
- db.commit(); return {"attempted":len(rows),"found":n}
+ raise HTTPException(403,"Automatic publisher image reuse is disabled. Upload only images with documented permission.")
 @app.get("/api/admin/moderation")
 def moderation(u=Depends(admin_user),db:Session=Depends(get_db)):
  return {"news":[ser(n) for n in db.query(M.News).filter(M.News.status=="pending").limit(50).all()],"jobs":[ser(j) for j in db.query(M.Job).filter(M.Job.status=="pending").limit(50).all()],"ads":[ser(a) for a in db.query(M.Ad).filter(M.Ad.status=="pending").all()]}
@@ -833,7 +878,12 @@ def manual(p:dict,u=Depends(admin_user),db:Session=Depends(get_db)):
  if kind=="news":
   n=M.News(slug=uniq_slug(db,M.News,slugify(p.get("title","news"))),title=p.get("title"),title_bn=p.get("title_bn"),summary=p.get("summary"),summary_bn=p.get("summary_bn"),source_url=p.get("source_url"),publisher=p.get("publisher"),category=p.get("category"),district_id=(db.query(M.District).filter_by(slug=p.get("district_slug")).first().id if p.get("district_slug") and db.query(M.District).filter_by(slug=p.get("district_slug")).first() else None),status=p.get("status","pending"),confidence=float(p.get("confidence",0.9))); db.add(n); db.commit(); return ser(n)
  if kind=="job":
+  category=p.get("job_category")
+  if category and category not in JOB_CATEGORIES: raise HTTPException(400,"Unknown recruitment category")
+  evidence=dict(p.get("evidence") or {})
+  if category: evidence["job_category"]=category
   j=M.Job(slug=uniq_slug(db,M.Job,slugify(p.get("title","job"))),title=p.get("title"),organization=p.get("organization"),job_type=p.get("job_type","government"),qualification=p.get("qualification"),vacancies=p.get("vacancies"),apply_url=p.get("apply_url"),notification_url=p.get("notification_url"),source_url=p.get("source_url"),status=p.get("status","pending"),deadline=datetime.date.fromisoformat(p["deadline"]) if p.get("deadline") else None,application_start=datetime.date.fromisoformat(p["application_start"]) if p.get("application_start") else None)
+  j.evidence=evidence
   db.add(j); db.flush(); materialize_calendar(db,j); db.commit(); return ser(j)
  if kind=="education":
   e=M.Education(slug=uniq_slug(db,M.Education,slugify(p.get("title","education"))),title=p.get("title"),summary=p.get("summary"),organization=p.get("organization"),source_url=p.get("source_url"),status=p.get("status","published")); db.add(e); db.commit(); return ser(e)
@@ -844,17 +894,41 @@ def manual(p:dict,u=Depends(admin_user),db:Session=Depends(get_db)):
 def seo_audit(u=Depends(admin_user),db:Session=Depends(get_db)):
  issues=[]
  for n in db.query(M.News).filter_by(status="published").all():
-  if not n.summary: issues.append({"type":"news","slug":n.slug,"issue":"Missing summary/meta description"})
-  if not n.image_url: issues.append({"type":"news","slug":n.slug,"issue":"Missing featured image"})
+  if not n.source_id and not n.summary: issues.append({"type":"news","slug":n.slug,"issue":"Missing summary/meta description"})
  for j in db.query(M.Job).filter_by(status="published").all():
   if not j.apply_url and not j.notification_url: issues.append({"type":"job","slug":j.slug,"issue":"Missing official application link"})
   if j.deadline and j.deadline<datetime.date.today() and j.status=="published": issues.append({"type":"job","slug":j.slug,"issue":"Expired job still published"})
- report={"generated_at":datetime.datetime.now(datetime.timezone.utc).isoformat(),"issues":issues,"checked":{"news":db.query(M.News).count(),"jobs":db.query(M.Job).count(),"videos":db.query(M.Video).count()},"translation_coverage":translation_coverage(db)}
+ report={"generated_at":datetime.datetime.now(datetime.timezone.utc).isoformat(),"issues":issues,"checked":{"news":db.query(M.News).count(),"jobs":db.query(M.Job).count()},"translation_coverage":translation_coverage(db)}
  db.add(M.Log(kind="seo_audit",message=f"{len(issues)} issues",meta={"count":len(issues)})); db.commit(); return report
 @app.get("/api/sitemap-data")
 def sitemap_data(db:Session=Depends(get_db)):
- return {"news":[n.slug for n in db.query(M.News).filter_by(status="published").all()],"jobs":[j.slug for j in db.query(M.Job).filter_by(status="published").all()],"videos":[v.youtube_id or v.slug for v in db.query(M.Video).filter_by(status="published").all()],"channels":[c.slug for c in db.query(M.YoutubeChannel).filter_by(enabled=True).all()],"ads":[a.slug for a in db.query(M.Ad).filter_by(status="approved").all()],"districts":[d.slug for d in db.query(M.District).all()]}
+ cached=cache.get_json("public-sitemap-v2") if cache.configured else None
+ if cached is not None: return cached
+ result={
+  "news":[slug for slug, in db.query(M.News.slug).filter(M.News.status=="published").order_by(M.News.slug)],
+  "jobs":[slug for slug, in published_notices(db).with_entities(M.Job.slug).order_by(M.Job.slug)],
+  "ads":[slug for slug, in db.query(M.Ad.slug).filter(M.Ad.status=="approved",or_(M.Ad.valid_to==None,M.Ad.valid_to>=datetime.date.today())).order_by(M.Ad.slug)],
+  "districts":[slug for slug, in db.query(M.District.slug).order_by(M.District.slug)],
+ }
+ if cache.configured: cache.set_json("public-sitemap-v2",result,ttl=60)
+ return result
+
+@app.get("/api/news-sitemap-data")
+def original_news_for_sitemap(db: Session = Depends(get_db)):
+ now = datetime.datetime.now(datetime.timezone.utc)
+ articles = db.query(M.News.slug,M.News.title,M.News.summary,M.News.publisher,M.News.language,M.News.source_url,M.News.published_at).filter(
+  M.News.status=="published", M.News.source_id==None, func.lower(func.trim(M.News.publisher))=="tripura index",
+  M.News.summary!=None, M.News.published_at>=now-datetime.timedelta(days=2), M.News.published_at<=now,
+ ).order_by(M.News.published_at.desc(),M.News.slug).limit(1000).all()
+ return {"items":[dict(article._mapping) for article in articles]}
 def expire_jobs_db(db):
- today=datetime.date.today(); n=db.query(M.Job).filter(M.Job.deadline<today,M.Job.status=="published").update({"status":"expired"}); db.commit(); return {"expired":n}
+ today=datetime.date.today()
+ ids=[j.id for j in db.query(M.Job).filter(M.Job.deadline<today,M.Job.status=="published").all() if notice_type(j)=="recruitment"]
+ n=db.query(M.Job).filter(M.Job.id.in_(ids)).update({"status":"expired"}) if ids else 0
+ db.commit(); return {"expired":n}
 @app.post("/internal/expire-jobs")
 def expire(db:Session=Depends(get_db)): return expire_jobs_db(db)
+
+app.include_router(ingestion_router(ingestion,inngest_integration,admin_user))
+app.include_router(neon_auth_router(neon_google,get_db,current_user,_auth_json,_set_session))
+inngest_integration.configure(app,ingestion_maintenance)

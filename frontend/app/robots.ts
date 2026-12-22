@@ -1,1 +1,9 @@
-import {siteUrl} from '@/lib/api'; export default function robots(){ return {rules:[{userAgent:'*',allow:'/',disallow:['/admin','/account','/login','/register','/search?']}],sitemap:`${siteUrl}/sitemap.xml`,host:siteUrl} }
+import type { MetadataRoute } from 'next';
+import { siteUrl } from '@/lib/api';
+
+export default function robots(): MetadataRoute.Robots {
+  return {
+    rules: { userAgent: ['*', 'OAI-SearchBot'], allow: '/', disallow: ['/api/'] },
+    sitemap: [`${siteUrl}/sitemap.xml`, `${siteUrl}/news-sitemap.xml`],
+  };
+}

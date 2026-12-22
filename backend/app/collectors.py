@@ -1,10 +1,26 @@
 import re,hashlib,datetime,os,ipaddress,socket
+from urllib.robotparser import RobotFileParser
 from urllib.parse import urljoin,urlparse
 import httpx, feedparser
 from bs4 import BeautifulSoup
 from . import models as M
+from .job_categories import notice_type
 from .ai import classify_district,classify_category,summarize,provider_translate
 HEADERS={"User-Agent":"TripuraIndex/1.0 (+https://tripuraindex.in; news aggregation with source attribution)"}
+_robots_cache={}
+def robots_allowed(url):
+ if not safe_public_url(url): return False
+ parsed=urlparse(url); origin=f"{parsed.scheme}://{parsed.netloc}"
+ if origin not in _robots_cache:
+  try:
+   response=httpx.get(origin+"/robots.txt",headers=HEADERS,timeout=10,follow_redirects=False)
+   if response.status_code in (404,410): _robots_cache[origin]=None
+   elif response.status_code==200:
+    parser=RobotFileParser(); parser.parse(response.text.splitlines()); _robots_cache[origin]=parser
+   else: _robots_cache[origin]=False
+  except Exception: _robots_cache[origin]=False
+ rules=_robots_cache[origin]
+ return rules is None or (rules is not False and rules.can_fetch(HEADERS["User-Agent"],url))
 def slugify(s):
  s=re.sub(r"[^a-z0-9]+","-",s.lower()).strip("-")[:90]; return s or hashlib.md5(s.encode()).hexdigest()[:10]
 def uniq_slug(db,model,base,used=None):
@@ -69,6 +85,7 @@ def log_translation(db,item_type,item_id,status,provider=""):
  db.add(M.TranslationLog(item_type=item_type,item_id=str(item_id),lang="bn",status=status,provider=provider))
 def materialize_calendar(db,job):
  """Idempotent recruitment events for a job (opening/closing). Deadline changes handled by caller via JobUpdate."""
+ if notice_type(job)!="recruitment": return 0
  out=0
  for kind,dt in [("opening",job.application_start),("closing",job.deadline)]:
   if not dt: continue
@@ -83,9 +100,9 @@ def sync_calendar_all(db):
   except Exception: db.rollback()
  db.commit(); return {"created_events":n,"jobs":db.query(M.Job).count()}
 def collect_news_source(db,src):
- found=created=0; err=""; img_limit=int(os.getenv("NEWS_IMAGE_FETCH_LIMIT","12")); img_done=0
+ found=created=0; err=""
  try:
-  if not safe_public_url(src.url): raise ValueError("Source URL blocked by SSRF guard")
+  if not robots_allowed(src.url): raise ValueError("Source URL disallowed or robots.txt unavailable")
   if src.method=="rss":
    r=httpx.get(src.url,headers=HEADERS,timeout=25,follow_redirects=True); r.raise_for_status()
    feed=feedparser.parse(r.content); entries=feed.entries; publisher=(feed.feed.get("title") or src.name)
@@ -100,30 +117,20 @@ def collect_news_source(db,src):
   for e in entries[:40]:
    title=(e.get("title") or "").strip(); link=(e.get("link") or e.get("id") or "").strip()
    if not title or not link.startswith("http"): continue
+   if urlparse(link).hostname != urlparse(src.url).hostname: continue
    if link in seen_urls: continue
    seen_urls.add(link)
    if db.query(M.News).filter(M.News.source_url==link).first(): continue
-   text=title+" "+(e.get("summary") or e.get("description") or "")
+   text=title
    dslug=classify_district(text); cat=classify_category(text)
    relevance = 1.0 if ("tripura" in text.lower() or dslug or src.trust>=80) else 0.55
-   conf=round(min(.98,relevance*.7 + (0.2 if e.get("summary") else 0) + (0.1 if src.trust>=80 else 0)),2)
-   summary=summarize(e.get("summary") or e.get("description") or "",title)
-   bn=provider_translate(summary) if summary else None
-   img=None; img_src=None; img_alt=None
-   try:
-    media=e.get("media_content") or []
-    if media and media[0].get("url"): img=media[0]["url"]; img_src="rss-media"
-    enc=e.get("enclosures") or []
-    for en in enc:
-     if str(en.get("type","")).startswith("image/") and en.get("href"): img=en["href"]; img_src="rss-enclosure"; break
-   except Exception: pass
-   if not img and img_done<img_limit:
-    img,img_src,img_alt=fetch_article_image(link)
-    if img: img_done+=1
+   conf=round(min(.98,relevance*.7 + (0.1 if src.trust>=80 else 0)),2)
+   # Feed descriptions and images have separate rights; store metadata only.
+   summary=None; bn=None
    sl=uniq_slug(db,M.News,slugify(title),used); used.add(sl)
    try:
     did=district_id(db,dslug)
-    row=M.News(slug=sl,title=title,summary=summary,summary_bn=bn,source_url=link,canonical_url=link,publisher=publisher,category=cat,district_id=did,language="en",image_url=img,image_source=img_src,image_alt_text=img_alt or title,image_status="found" if img else "missing",translation_status="done" if bn else "pending",published_at=parse_date(e.get("published") or e.get("updated")),status="published" if conf>=0.75 else "pending",confidence=conf,source_id=src.id)
+    row=M.News(slug=sl,title=title,summary=summary,summary_bn=bn,source_url=link,canonical_url=link,publisher=publisher,category=cat,district_id=did,language="en",image_url=None,image_source=None,image_alt_text=None,image_status="missing",image_permission_status="not_requested",translation_status="pending",published_at=parse_date(e.get("published") or e.get("updated")),status="published" if conf>=0.75 else "pending",confidence=conf,source_id=src.id)
     db.add(row); db.flush()
     if did: db.add(M.NewsDistrict(news_id=row.id,district_id=did))
     log_translation(db,"news",row.id,"done" if bn else "pending","ai-provider" if bn else "")
@@ -167,7 +174,7 @@ def collect_job_source(db,src):
   soup=BeautifulSoup(r.text,"html.parser"); links=[]
   for a in soup.find_all("a",href=True):
    t=a.get_text(" ",strip=True); href=urljoin(src.url,a["href"])
-   if re.search(r"(recruit|notification|vacanc|advertisement|job|tpsc|trbt)",(t+" "+href).lower()): links.append((t,href))
+   if re.search(r"(recruit|notification|vacanc|advertisement|job|tpsc|trbt|result|answer.?key|merit|admit|hall.?ticket|call.?letter|walk.?in)",(t+" "+href).lower()): links.append((t,href))
    if href.lower().split("?")[0].endswith(".pdf"): links.append((t or "Recruitment notification",href))
   found=len(links); used=used_slugs(db,M.Job); seen=set()
   from sqlalchemy import or_ as _or
@@ -211,7 +218,7 @@ def collect_job_source(db,src):
 def translate_pending(db,limit=50):
  """Run Bengali pipeline on pending records. Without an AI provider key records stay 'pending' (honest, frontend shows notice)."""
  done=0
- for kind,model in [("news",M.News),("job",M.Job),("video",M.Video),("advertisement",M.Ad),("education",M.Education),("scheme",M.Scheme)]:
+ for kind,model in [("news",M.News),("job",M.Job),("advertisement",M.Ad),("education",M.Education),("scheme",M.Scheme)]:
   try: rows=db.query(model).filter(model.translation_status=="pending").limit(limit).all()
   except Exception: continue
   for row in rows:
@@ -225,46 +232,7 @@ def translate_pending(db,limit=50):
  return {"translated":done}
 def translation_coverage(db):
  out={}
- for kind,model in [("news",M.News),("jobs",M.Job),("videos",M.Video),("advertisements",M.Ad),("education",M.Education),("schemes",M.Scheme)]:
+ for kind,model in [("news",M.News),("jobs",M.Job),("advertisements",M.Ad),("education",M.Education),("schemes",M.Scheme)]:
   total=db.query(model).count(); dn=db.query(model).filter(model.translation_status=="done").count()
   out[kind]={"total":total,"translated":dn,"pending":total-dn,"pct":round(100*dn/total,1) if total else 100.0}
  return out
-def sync_youtube(db):
- """YouTube sync: official Data API v3 if YOUTUBE_API_KEY set, else official channel RSS feeds (no key). Quota-aware: API path batches video details."""
- key=os.getenv("YOUTUBE_API_KEY",""); chans=db.query(M.YoutubeChannel).filter(M.YoutubeChannel.enabled==True).all()
- if not chans: return {"channels":0,"created":0,"error":"No YouTube channels configured. Add verified channel IDs in Admin (youtube_channels) or via YOUTUBE_CHANNEL_IDS env seeding."}
- created=0; errors=[]
- used=used_slugs(db,M.Video)
- for ch in chans:
-  try:
-   entries=[]
-   if key:
-    r=httpx.get("https://www.googleapis.com/youtube/v3/channels",params={"part":"contentDetails","id":ch.channel_id,"key":key},headers=HEADERS,timeout=30); r.raise_for_status()
-    uploads=r.json()["items"][0]["contentDetails"]["relatedPlaylists"]["uploads"]
-    r=httpx.get("https://www.googleapis.com/youtube/v3/playlistItems",params={"part":"snippet","playlistId":uploads,"maxResults":20,"key":key},headers=HEADERS,timeout=30); r.raise_for_status()
-    vids=[i["snippet"]["resourceId"]["videoId"] for i in r.json().get("items",[])]
-    if vids:
-     r=httpx.get("https://www.googleapis.com/youtube/v3/videos",params={"part":"snippet,contentDetails","id":",".join(vids),"key":key},headers=HEADERS,timeout=30); r.raise_for_status()
-     for it in r.json().get("items",[]):
-      sn=it["snippet"]; th=(sn.get("thumbnails") or {}).get("high") or (sn.get("thumbnails") or {}).get("default") or {}
-      entries.append({"id":it["id"],"title":sn.get("title"),"published":sn.get("publishedAt"),"thumb":th.get("url"),"channel":sn.get("channelTitle"),"desc":sn.get("description"),"duration":(it.get("contentDetails") or {}).get("duration")})
-   else:
-    r=httpx.get(f"https://www.youtube.com/feeds/videos.xml?channel_id={ch.channel_id}",headers=HEADERS,timeout=30,follow_redirects=True); r.raise_for_status()
-    feed=feedparser.parse(r.content)
-    for e in feed.entries[:20]:
-     vid=(e.get("id") or "").split(":")[-1]
-     entries.append({"id":vid,"title":e.get("title"),"published":e.get("published"),"thumb":f"https://i.ytimg.com/vi/{vid}/hqdefault.jpg","channel":ch.name,"desc":(e.get("summary") or "")[:1000]})
-   for e in entries:
-    vid=e.get("id")
-    if not vid or db.query(M.Video).filter_by(youtube_id=vid).first(): continue
-    title=e.get("title") or "YouTube video"
-    lang="bn" if re.search(r"[\u0980-\u09FF]",title) else "en"
-    sl=uniq_slug(db,M.Video,slugify(title),used); used.add(sl)
-    db.add(M.Video(slug=sl,title=title,channel=e.get("channel") or ch.name,channel_ref_id=ch.id,channel_slug=ch.slug,youtube_id=vid,url=f"https://www.youtube.com/watch?v={vid}",thumbnail=e.get("thumb"),description=e.get("desc"),duration=e.get("duration"),language=lang,category=classify_category(title),district_id=district_id(db,classify_district(title)),published_at=parse_date(e.get("published")),translation_status="pending"))
-    db.commit(); created+=1
-   ch.last_status="ok"; ch.last_synced_at=datetime.datetime.now(datetime.timezone.utc)
-  except Exception as ex:
-   errors.append(f"{ch.name}: {str(ex)[:200]}"); ch.last_status="error"
-  db.commit()
- db.add(M.Log(kind="youtube_sync",message=f"created={created} errors={errors}",meta={"created":created})); db.commit()
- return {"channels":len(chans),"created":created,"errors":errors,"mode":"api" if key else "rss"}

@@ -1,27 +1,104 @@
-import Link from 'next/link'; import {api,fmtDate} from '@/lib/api'; import {NewsCard,JobCard,AdCard,Empty,JsonLd} from '@/components/Cards'; import {t} from '@/lib/i18n'; import {cookies} from 'next/headers'; import {Play,ArrowRight,MapPin,CalendarDays} from 'lucide-react'; import DistrictMap from '@/components/DistrictMap';
-export const dynamic='force-dynamic';
-export default async function Home(){
- const lang=cookies().get('ti_lang')?.value==='bn'?'bn':'en'; const bn=lang==='bn';
- const [news,jobsG,jobsP,ads,videos,edu,schemes,events,districts,cal]=await Promise.all([api('/api/news?limit=9'),api('/api/jobs?type=government&limit=4'),api('/api/jobs?type=private&limit=4'),api('/api/advertisements?placement=homepage&limit=3'),api('/api/videos?limit=6'),api('/api/education'),api('/api/schemes'),api('/api/events'),api('/api/districts'),api('/api/recruitment-calendar?limit=6')]);
- const N=news?.items||[], JG=jobsG?.items||[], JP=jobsP?.items||[], A=ads?.items||[], V=videos?.items||videos||[], E=edu||[], S=schemes||[], EV=events||[], D=districts||[], CE=(cal?.events||[]).filter((e:any)=>e.kind==='closing').slice(0,4);
- const hero=N[0]; const rest=N.slice(1);
- return <div>
-  <JsonLd data={{"@context":"https://schema.org","@type":"WebSite",name:"Tripura Index",url:"https://tripuraindex.in",inLanguage:bn?'bn':'en',potentialAction:{"@type":"SearchAction",target:"https://tripuraindex.in/search?q={query}","query-input":"required name=query"}}}/>
-  {N.length>0&&<div className="bg-primary text-white overflow-hidden"><div className="container-x py-2 text-sm flex gap-3"><b className="text-[#7ED3C6] shrink-0">{t(lang as any,'breaking')}</b><Link href={`/news/${N[0].slug}`} className="truncate">{N[0].title}</Link></div></div>}
-  <section className="container-x pt-10 md:pt-14"><div className="grid lg:grid-cols-3 gap-8">{hero?<article className="lg:col-span-2"><Link href={`/news/${hero.slug}`}>{hero.image_url?<img src={hero.image_url} alt={hero.image_alt_text||hero.title} className="rounded-3xl h-[380px] w-full object-cover"/>:<div className="rounded-3xl h-[300px] bg-[#EAF4F2] grid place-items-center text-secondary font-bold text-xl">Tripura Index</div>}<h1 className="text-4xl md:text-5xl font-extrabold mt-5 leading-[1.08] tracking-tight">{bn&&hero.title_bn?hero.title_bn:hero.title}</h1><p className="text-muted text-lg mt-3">{bn&&hero.summary_bn?hero.summary_bn:hero.summary}</p></Link><p className="text-sm text-muted mt-3">{hero.publisher} · <a className="text-secondary" href={hero.source_url} target="_blank" rel="noopener">{t(lang as any,'source')} ↗</a></p></article>:<div className="lg:col-span-2"><h1 className="text-4xl md:text-6xl font-extrabold leading-[1.05] tracking-tight">Your Gateway<br/>to Tripura.</h1><p className="text-muted text-lg mt-4 max-w-2xl">{bn?'যাচাইকৃত ত্রিপুরার খবর, চাকরি ও জেলার তথ্য — অনুমোদিত উৎস থেকে সংগ্রহ করে যাচাইয়ের পর প্রকাশ করা হয়।':'Verified Tripura news, jobs and district information — collected from permitted sources, checked, and published with attribution.'}</p><div className="flex flex-wrap gap-3 mt-6"><Link href="/news" className="btn btn-teal">{t(lang as any,'latest')}</Link><Link href="/recruitment-calendar" className="btn"><CalendarDays size={17}/>{t(lang as any,'calendar')}</Link></div></div>}
-  <aside className="space-y-4"><h2 className="font-bold">{t(lang as any,'latest')}</h2>{rest.slice(0,4).map((n:any)=><Link key={n.id} href={`/news/${n.slug}`} className="block border-b border-line pb-3 hover:text-secondary"><b className="leading-snug">{bn&&n.title_bn?n.title_bn:n.title}</b><p className="text-xs text-muted mt-1">{n.publisher||''}</p></Link>)}{!rest.length&&<p className="text-sm text-muted">{bn?'এখনো অতিরিক্ত যাচাইকৃত খবর নেই।':'No additional verified stories yet.'}</p>}<Link href="/ask-tripura-index" className="card p-4 block hover:border-secondary"><b className="text-secondary">{t(lang as any,'ask')} →</b><p className="text-sm text-muted">{bn?'ডাটাবেস-ভিত্তিক উত্তর, উৎস লিংকসহ।':'Database-grounded answers with source links.'}</p></Link></aside></div></section>
-  <Section title={t(lang as any,'latest')} href="/news">{N.length?<div className="grid md:grid-cols-3 gap-5">{N.map((n:any)=><NewsCard key={n.id} n={n} lang={lang}/>)}</div>:<Empty lang={lang}/>}</Section>
-  <section className="container-x pt-14"><div className="grid lg:grid-cols-2 gap-8 items-start"><div><h2 className="text-2xl font-bold mb-2">{t(lang as any,'explore')}</h2><p className="text-muted text-sm mb-4">{bn?'আটটি জেলাই নির্বাচনযোগ্য — ক্লিক করলে তার ড্যাশবোর্ড খুলবে।':'All eight districts are selectable — click to open its dashboard.'}</p><div className="card p-4"><DistrictMap lang={lang} compact/></div></div>
-  <div><div className="flex justify-between items-end mb-4"><h2 className="text-2xl font-bold flex items-center gap-2"><CalendarDays className="text-secondary"/>{bn?'আসন্ন ডেডলাইন':'Upcoming deadlines'}</h2><Link href="/recruitment-calendar" className="text-secondary font-semibold text-sm">{t(lang as any,'viewCalendar')} →</Link></div>
-  {CE.length?CE.map((e:any)=><Link key={e.id} href={`/jobs/${e.slug}`} className="card p-4 mb-3 flex justify-between gap-3 hover:border-secondary"><span><b className="block leading-snug">{e.title}</b><small className="text-muted">{e.organization} · {fmtDate(e.date)}</small></span><span className="text-secondary font-bold text-sm shrink-0">{e.date}</span></Link>):<Empty lang={lang}/>}</div></div></section>
-  <Section title={t(lang as any,'govJobs')} href="/jobs/government">{JG.length?<div className="grid md:grid-cols-2 gap-5">{JG.map((j:any)=><JobCard key={j.id} j={j} lang={lang}/>)}</div>:<Empty lang={lang}/>}</Section>
-  <Section title={t(lang as any,'privJobs')} href="/jobs/private">{JP.length?<div className="grid md:grid-cols-2 gap-5">{JP.map((j:any)=><JobCard key={j.id} j={j} lang={lang}/>)}</div>:<Empty lang={lang}/>}</Section>
-  <Section title={t(lang as any,'ads')} href="/advertisements">{A.length?<div className="grid md:grid-cols-3 gap-5">{A.map((a:any)=><AdCard key={a.id} a={a} lang={lang}/>)}</div>:<Empty lang={lang}/>}</Section>
-  <Section title={t(lang as any,'trendingV')} href="/videos">{V.length?<div className="grid md:grid-cols-3 gap-5">{V.map((v:any)=><Link key={v.id} href={`/videos/${v.youtube_id||v.slug}`} className="card overflow-hidden hover:border-secondary">{v.thumbnail?<img src={v.thumbnail} className="h-44 w-full object-cover" alt="" loading="lazy"/>:<div className="h-44 bg-primary text-white grid place-items-center"><Play/></div>}<div className="p-4"><b className="leading-snug">{v.title}</b><p className="text-sm text-muted">{v.channel}</p></div></Link>)}</div>:<Empty lang={lang}/>}</Section>
-  <div className="container-x grid lg:grid-cols-2 gap-10"><Section title={t(lang as any,'edu')} href="/education" nopad>{E.length?E.map((e:any)=><a key={e.id} href={e.source_url||'/education'} className="block card p-4 mb-3 hover:border-secondary"><b>{e.title}</b><p className="text-sm text-muted">{e.summary}</p></a>):<Empty lang={lang}/>}</Section><Section title={t(lang as any,'schemes')} href="/schemes" nopad>{S.length?S.map((s:any)=><a key={s.id} href={s.official_url||'/schemes'} className="block card p-4 mb-3 hover:border-secondary"><b>{s.title}</b><p className="text-sm text-muted">{s.summary}</p></a>):<Empty lang={lang}/>}</Section></div>
-  <Section title={t(lang as any,'explore')} href="/districts"><div className="grid grid-cols-2 md:grid-cols-4 gap-4">{D.map((d:any)=><Link key={d.id} href={`/districts/${d.slug}`} className="card p-5 hover:border-secondary"><MapPin className="text-secondary"/><b className="block mt-2">{bn?d.name_bn:d.name}</b><small className="text-muted">{bn?'সদর':'HQ'} {d.headquarters} · {d.news_count} {bn?'খবর':'news'} · {d.jobs_count} {bn?'চাকরি':'jobs'}</small></Link>)}</div></Section>
-  <Section title={t(lang as any,'events')} href="/events">{EV.length?EV.map((e:any)=><div key={e.id} className="card p-4 mb-3"><b>{e.title}</b><p className="text-sm text-muted">{e.venue} · {e.starts_at?new Date(e.starts_at).toLocaleString(bn?'bn-IN':'en-IN'):''}</p><p>{e.description}</p></div>):<Empty lang={lang}/>}</Section>
-  <section className="container-x"><div className="card p-8 md:p-10 !bg-primary text-white"><h2 className="text-2xl font-bold">{t(lang as any,'newsletter')}</h2><p className="text-white/70 mt-2">{bn?'ডেডলাইন রিমাইন্ডার ও জেলার খবর — শুধু আপনার পছন্দমতো।':'Deadline reminders and district news — only what you choose.'}</p><Link href="/account" className="btn btn-teal mt-5">{bn?'ফ্রি অ্যাকাউন্ট খুলুন':'Create free account'}</Link></div></section>
- </div>
+﻿import Link from 'next/link';
+import { Suspense } from 'react';
+import { cookies } from 'next/headers';
+import { ArrowRight } from 'lucide-react';
+import { api, siteUrl } from '@/lib/api';
+import { pageMetadata } from '@/lib/seo';
+import { t } from '@/lib/i18n';
+import { JsonLd } from '@/components/Cards';
+import NewsPhoto from '@/components/NewsPhoto';
+import { getNewsPhoto } from '@/lib/news-photos';
+import { topStories } from './_home/top-stories';
+import MoreStories from './_home/MoreStories';
+import EventSpotlight from './_home/EventSpotlight';
+import LazySection from './_home/LazySection';
+import JobTrending from '@/components/JobTrending';
+import ContentRefresh from '@/components/ContentRefresh';
+import { SectionSkeleton, TopStoriesSkeleton } from '@/components/Skeleton';
+import SampleBanners from '@/components/SampleBanners';
+import { Byline, titleFor, type Story } from './_home/shared';
+import styles from './home.module.css';
+
+export const dynamic = 'force-dynamic';
+export const metadata = pageMetadata('/', 'Tripura News, Jobs & Tourism', 'Read Tripura headlines with source links. Find government and private job notices, recruitment deadlines, district guides and tourism events.');
+
+async function LeadStory({news,lang}:{news:Promise<any>;lang:'en'|'bn'}) {
+  const data=await news;const story:Story|undefined=data?.items?.[0];const bn=lang==='bn';
+  if(!story) return <section className={`${styles.panel} ${styles.leadPanel}`} role={data?'region':'alert'}>
+    <h1 className={styles.headline}>{bn?'ত্রিপুরার খবর ও চাকরি':'Tripura news and jobs'}</h1>
+    <p className={styles.meta}>{data?(bn?'এই মুহূর্তে কোনো খবর নেই।':'No stories available right now.'):(bn?'খবর লোড করা যায়নি। আবার চেষ্টা করুন।':'Could not load news. Please try again.')}</p>
+    <Link href="/news" className={styles.readStory}>{t(lang,'news')}<ArrowRight size={17}/></Link>
+  </section>;
+  const summary=bn&&story.summary_bn?story.summary_bn:story.summary;
+  const hasPhoto = Boolean(getNewsPhoto(story));
+  return <article className={`${styles.panel} ${styles.leadPanel} ${hasPhoto?'':styles.textLead}`}>
+    <div className={styles.leadCopy}><span className={styles.leadKicker}>{bn?'প্রধান খবর':'The lead story'}</span>
+      <Link href={`/news/${story.slug}`}><h1 className={styles.headline}>{titleFor(story,lang)}</h1></Link>
+      {summary&&<p className={styles.leadSummary}>{summary}</p>}
+      <div className="mt-4"><Byline story={story} lang={lang} lead/></div>
+      <Link href={`/news/${story.slug}`} className={styles.readStory}>{bn?'খবরটি দেখুন':'Read full story'}<ArrowRight size={17}/></Link>
+    </div>
+    {hasPhoto && <NewsPhoto story={story} lang={lang} priority className={styles.leadPhoto}/>}
+  </article>;
 }
-function Section({title,href,children,nopad}:any){return <section className={`container-x ${nopad?'pt-2':'pt-14'}`}><div className="flex justify-between items-end mb-5"><h2 className="text-2xl font-bold tracking-tight">{title}</h2>{href&&<Link href={href} className="text-secondary font-semibold text-sm flex items-center gap-1 shrink-0">View all <ArrowRight size={16}/></Link>}</div>{children}</section>}
+
+async function HomeNews({news,lang,more=false}:{news:Promise<{items:Story[]}|null>;lang:'en'|'bn';more?:boolean}){
+  const data=await news;
+  if (!data) return null;
+  if (more) return <MoreStories items={data.items.slice(5)} lang={lang}/>;
+  const items=data.items.slice(1,5);
+  if(!items.length) return null;
+  const bn=lang==='bn';
+  return <section className={`${styles.panel} ${styles.newsPanel}`} aria-labelledby="latest-news-title">
+    <div className={styles.sidebarHeading}>
+      <h2 id="latest-news-title">{bn?'গুরুত্বপূর্ণ খবর':'Top stories'}</h2>
+      <Link href="/news">{bn?'সব খবর':'All news'}<ArrowRight size={15} aria-hidden/></Link>
+    </div>
+    <ol className={styles.topStories}>
+      {items.map((story,index)=><li key={story.id}>
+        <span aria-hidden>{new Intl.NumberFormat(bn?'bn-IN':'en-IN',{minimumIntegerDigits:2}).format(index+1)}</span>
+        <Link href={`/news/${story.slug}`}><h3>{titleFor(story,lang)}</h3><Byline story={story} lang={lang}/></Link>
+      </li>)}
+    </ol>
+  </section>;
+}
+
+export default function Home(){
+  const lang=cookies().get('ti_lang')?.value==='bn'?'bn':'en';const bn=lang==='bn';
+  // One snapshot per refresh keeps the lead, sidebar and further reading distinct.
+  const news=api('/api/news?limit=60').then(data=>Array.isArray(data?.items)?{items:topStories(data.items)}:null);
+  return <div className={styles.canvas}><div className={`container-x ${styles.home}`}>
+    <ContentRefresh/>
+    <JsonLd data={{'@context':'https://schema.org','@graph':[
+      {'@type':'Organization','@id':`${siteUrl}/#publisher`,name:'Tripura Index',url:siteUrl,logo:`${siteUrl}/icon.svg`},
+      {'@type':'WebSite','@id':`${siteUrl}/#website`,name:'Tripura Index',url:siteUrl,inLanguage:['en','bn'],publisher:{'@id':`${siteUrl}/#publisher`}},
+    ]}}/>
+    <div className={styles.dashboard}>
+      <Suspense fallback={<TopStoriesSkeleton/>}><LeadStory news={news} lang={lang}/></Suspense>
+      <div className={styles.alertSlot}><LazySection section="job-alerts" lang={lang} label={bn?'চাকরির আপডেট':'Hot job alerts'}/></div>
+      <div className={styles.jobColumn}>
+        <LazySection section="jobs" lang={lang} label={t(lang,'jobs')}/>
+        <div className={`${styles.panel} ${styles.shortcuts}`}>
+          <JobTrending lang={lang} className={styles.shortcutRow}/>
+          <LazySection section="district-links" lang={lang} label={bn?'জেলার লিংক':'District quick navigator'}/>
+        </div>
+      </div>
+      <aside className={styles.sidebar}>
+        <Suspense fallback={null}><EventSpotlight bn={bn}/></Suspense>
+        <Suspense fallback={<SectionSkeleton section="latest-news"/>}><HomeNews news={news} lang={lang}/></Suspense>
+      </aside>
+    </div>
+    <LazySection section="job-categories" lang={lang} label={bn?'নিয়োগ বিভাগ':'Recruitment categories'}/>
+    <div className={styles.deadlineAdsGrid}>
+      <div className={styles.panel}><LazySection section="deadlines" lang={lang} label={t(lang,'calendar')}/></div>
+      <div className={`${styles.panel} ${styles.sampleAdsPanel}`}><SampleBanners lang={lang} compact/></div>
+    </div>
+    <div className={`${styles.panel} ${styles.educationPanel}`}><LazySection section="education" lang={lang} label={t(lang,'edu')}/></div>
+    <section id="advertise" aria-label={t(lang,'advertise')} className="scroll-mt-36"><div id="local-offers" className="scroll-mt-36"><LazySection section="ads" lang={lang} label={t(lang,'ads')}/></div></section>
+    <Suspense fallback={<SectionSkeleton section="stories"/>}><HomeNews news={news} lang={lang} more/></Suspense>
+    <LazySection section="schemes" lang={lang} label={t(lang,'schemes')}/>
+    <LazySection section="districts" lang={lang} label={t(lang,'explore')}/>
+    <section className={styles.newsletter}><div><h2>{t(lang,'newsletter')}</h2><p>{bn?'চাকরির সময়সীমা ও আপনার জেলার খবর পান।':'Get job deadline reminders and news from your district.'}</p></div><Link href="/account">{bn?'ফ্রি অ্যাকাউন্ট খুলুন':'Create a free account'}<ArrowRight size={16}/></Link></section>
+    <p className={styles.photoNote}>{bn?'খবরের ছবিগুলি প্রতীকী; সংশ্লিষ্ট ঘটনার ছবি নয়।':'News photos are illustrative and do not depict the reported event.'} <Link href="/photo-credits">{bn?'ছবির উৎস ও লাইসেন্স':'Photo credits & licenses'}</Link></p>
+  </div></div>;
+}

@@ -2,6 +2,7 @@ import uuid, datetime
 from sqlalchemy import Column,String,Text,Integer,Float,Boolean,DateTime,Date,ForeignKey,UniqueConstraint,JSON
 from sqlalchemy.orm import declarative_base, relationship
 Base=declarative_base()
+
 def uid(): return str(uuid.uuid4())
 def now(): return datetime.datetime.now(datetime.timezone.utc)
 class District(Base):
@@ -21,6 +22,35 @@ class User(Base):
  __tablename__="users"; id=Column(String,primary_key=True,default=uid); email=Column(String,unique=True,nullable=False,index=True); name=Column(String); password_hash=Column(String,nullable=True); auth_provider=Column(String,default="local"); provider_id=Column(String,index=True); email_verified=Column(Boolean,default=False); avatar_url=Column(String); role=Column(String,default="user"); lang=Column(String,default="en"); district_id=Column(String,ForeignKey("districts.id")); created_at=Column(DateTime(timezone=True),default=now)
 class PasswordResetToken(Base):
  __tablename__="password_reset_tokens"; id=Column(String,primary_key=True,default=uid); user_id=Column(String,ForeignKey("users.id"),index=True); token_hash=Column(String,nullable=False,index=True); kind=Column(String,default="reset",index=True); expires_at=Column(DateTime(timezone=True)); used=Column(Boolean,default=False); created_at=Column(DateTime(timezone=True),default=now)
+class ExternalIdentity(Base):
+ __tablename__="external_identities"
+ id=Column(String,primary_key=True,default=uid)
+ user_id=Column(String,ForeignKey("users.id",ondelete="CASCADE"),nullable=False,index=True)
+ provider=Column(String(32),nullable=False)
+ issuer=Column(String(512),nullable=False)
+ subject=Column(String(256),nullable=False)
+ email=Column(String,nullable=False)
+ created_at=Column(DateTime(timezone=True),default=now)
+ __table_args__=(UniqueConstraint("provider","issuer","subject"),UniqueConstraint("user_id","provider","issuer"))
+class AuthAttempt(Base):
+ __tablename__="auth_attempts"
+ state_hash=Column(String(64),primary_key=True)
+ cookie_hash=Column(String(64),nullable=False)
+ next_path=Column(String(1000),nullable=False,default="/account")
+ link_user_id=Column(String,ForeignKey("users.id",ondelete="CASCADE"),nullable=True,index=True)
+ expires_at=Column(DateTime(timezone=True),nullable=False,index=True)
+ used_at=Column(DateTime(timezone=True))
+class GoogleAuthAttempt(Base):
+ __tablename__="google_auth_attempts"
+ state_hash=Column(String(64),primary_key=True)
+ cookie_hash=Column(String(64),nullable=False)
+ nonce_hash=Column(String(64),nullable=False)
+ verifier=Column(String(128),nullable=False)
+ redirect_uri=Column(String(2000),nullable=False)
+ next_path=Column(String(1000),nullable=False,default="/account")
+ link_user_id=Column(String,ForeignKey("users.id",ondelete="CASCADE"),nullable=True,index=True)
+ expires_at=Column(DateTime(timezone=True),nullable=False,index=True)
+ used_at=Column(DateTime(timezone=True))
 class News(Base):
  __tablename__="news_articles"; id=Column(String,primary_key=True,default=uid); slug=Column(String,unique=True,nullable=False,index=True); title=Column(String,nullable=False); title_bn=Column(String); summary=Column(Text); summary_bn=Column(Text); body_excerpt=Column(Text); source_url=Column(String,nullable=False,unique=True); canonical_url=Column(String); publisher=Column(String); category=Column(String,index=True); district_id=Column(String,ForeignKey("districts.id"),index=True); language=Column(String,default="en"); image_url=Column(String); image_credit=Column(String); image_source=Column(String); image_alt_text=Column(String); image_status=Column(String,default="missing"); image_permission_status=Column(String,default="metadata_only_link"); translation_status=Column(String,default="pending"); translation_updated_at=Column(DateTime(timezone=True)); published_at=Column(DateTime(timezone=True)); collected_at=Column(DateTime(timezone=True),default=now); last_checked_at=Column(DateTime(timezone=True),default=now); status=Column(String,default="pending",index=True); confidence=Column(Float,default=0); source_id=Column(String,ForeignKey("sources.id")); organizations=Column(JSON,default=list); created_at=Column(DateTime(timezone=True),default=now)
 class NewsDistrict(Base):
@@ -50,14 +80,18 @@ class Ad(Base):
  __tablename__="advertisements"; id=Column(String,primary_key=True,default=uid); slug=Column(String,unique=True,nullable=False,index=True); advertiser_id=Column(String,ForeignKey("advertisers.id")); title=Column(String,nullable=False); title_bn=Column(String); translation_status=Column(String,default="pending"); description=Column(Text); category=Column(String,index=True); district_id=Column(String,ForeignKey("districts.id"),index=True); locality=Column(String); image_url=Column(String); offer=Column(String); terms=Column(Text); valid_from=Column(Date); valid_to=Column(Date,index=True); link_url=Column(String); phone=Column(String); plan=Column(String,default="free"); placement=Column(String,default="advertisements"); status=Column(String,default="pending",index=True); impressions=Column(Integer,default=0); clicks=Column(Integer,default=0); enquiries=Column(Integer,default=0); created_at=Column(DateTime(timezone=True),default=now)
 class AdEvent(Base):
  __tablename__="advertisement_events"; id=Column(String,primary_key=True,default=uid); ad_id=Column(String,ForeignKey("advertisements.id")); kind=Column(String); created_at=Column(DateTime(timezone=True),default=now)
-class YoutubeChannel(Base):
- __tablename__="youtube_channels"; id=Column(String,primary_key=True,default=uid); slug=Column(String,unique=True,nullable=False); channel_id=Column(String,unique=True,nullable=False); name=Column(String,nullable=False); handle=Column(String); enabled=Column(Boolean,default=True); last_synced_at=Column(DateTime(timezone=True)); last_status=Column(String)
-class Video(Base):
- __tablename__="videos"; id=Column(String,primary_key=True,default=uid); slug=Column(String,unique=True,nullable=False,index=True); title=Column(String,nullable=False); title_bn=Column(String); translation_status=Column(String,default="pending"); description=Column(Text); channel=Column(String); channel_ref_id=Column(String,ForeignKey("youtube_channels.id")); channel_slug=Column(String,index=True); youtube_id=Column(String,unique=True,index=True); url=Column(String); thumbnail=Column(String); duration=Column(String); language=Column(String); category=Column(String,index=True); district_id=Column(String,ForeignKey("districts.id")); published_at=Column(DateTime(timezone=True)); status=Column(String,default="published")
 class Education(Base):
  __tablename__="education_updates"; id=Column(String,primary_key=True,default=uid); slug=Column(String,unique=True,nullable=False,index=True); title=Column(String,nullable=False); title_bn=Column(String); translation_status=Column(String,default="pending"); summary=Column(Text); organization=Column(String); district_id=Column(String,ForeignKey("districts.id")); source_url=Column(String); published_at=Column(DateTime(timezone=True)); status=Column(String,default="published")
 class Scheme(Base):
  __tablename__="government_schemes"; id=Column(String,primary_key=True,default=uid); slug=Column(String,unique=True,nullable=False,index=True); title=Column(String,nullable=False); title_bn=Column(String); translation_status=Column(String,default="pending"); summary=Column(Text); eligibility=Column(Text); benefits=Column(Text); documents=Column(Text); district_id=Column(String,ForeignKey("districts.id")); official_url=Column(String); status=Column(String,default="published")
+class TouristSpot(Base):
+ __tablename__ = "tourist_spots"
+ id = Column(String, primary_key=True, default=uid)
+ slug = Column(String, unique=True, nullable=False)
+ title = Column(String, nullable=False)
+ source_url = Column(String, unique=True, nullable=False)
+ status = Column(String, default="pending", index=True)
+
 class EventItem(Base):
  __tablename__="events"; id=Column(String,primary_key=True,default=uid); slug=Column(String,unique=True,nullable=False,index=True); title=Column(String,nullable=False); description=Column(Text); starts_at=Column(DateTime(timezone=True)); venue=Column(String); district_id=Column(String,ForeignKey("districts.id")); source_url=Column(String); status=Column(String,default="published")
 class Bookmark(Base):
