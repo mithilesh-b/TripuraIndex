@@ -5,7 +5,6 @@ const feeds = {
   'job-categories': '/api/job-categories',
   deadlines: '/api/recruitment-calendar',
   ads: '/api/advertisements?placement=homepage&limit=3',
-  'district-links': '/api/districts',
   education: '/api/education',
   schemes: '/api/schemes',
   districts: '/api/districts',

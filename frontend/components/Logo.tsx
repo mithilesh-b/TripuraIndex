@@ -7,7 +7,8 @@ const MAP_PATH="M149.5,133.9 L154.9,146.0 L154.0,154.2 L145.8,161.8 L132.1,164.0
 export function LogoMark({height=42,light=false,className=''}:{height?:number,light?:boolean,className?:string}){
  const gid=useId().replace(/[^a-zA-Z0-9]/g,'');
  const mapGradientId = `${gid}-map`;
- const bg=light?'#0B1F2A':'#FFFFFF';
+ const mapPathId = `${gid}-outline`;
+ const cutoutId = `${gid}-cutout`;
  return <svg width={height*230/170} height={height} viewBox="0 0 230 170" role="img" aria-label="Tripura Index logo" className={className} fill="none">
   <defs>
     <linearGradient id={gid} x1="0" y1="0" x2="1" y2="1">
@@ -23,13 +24,20 @@ export function LogoMark({height=42,light=false,className=''}:{height?:number,li
       <stop offset="66.67%" stopColor="#138808" />
       <stop offset="100%" stopColor="#138808" />
     </linearGradient>
+    <path id={mapPathId} d={MAP_PATH} />
+    <mask id={cutoutId} maskUnits="userSpaceOnUse" x="0" y="0" width="230" height="170">
+      <rect width="230" height="170" fill="white" />
+      <use href={`#${mapPathId}`} fill="black" stroke="black" strokeWidth="8" strokeLinejoin="round" />
+    </mask>
   </defs>
-  <path d="M14 16 H148 L148 42 C148 60 136 70 118 70 H84 V154 H50 V70 H14 Z" stroke={`url(#${gid})`} strokeWidth="6" strokeLinejoin="round"/>
-  <path d="M176 16 H214 V154 H176 V128 H190 V42 H176 Z" stroke={`url(#${gid})`} strokeWidth="6" strokeLinejoin="round"/>
+  <g mask={`url(#${cutoutId})`} stroke={`url(#${gid})`} strokeWidth="6" strokeLinejoin="round">
+    <path d="M14 16 H148 L148 42 C148 60 136 70 118 70 H84 V154 H50 V70 H14 Z" />
+    <path d="M176 16 H214 V154 H176 V128 H190 V42 H176 Z" />
+  </g>
   {/* A thin keyline keeps the white band visible on a light background. */}
   <g strokeLinejoin="round" strokeLinecap="round">
-    <path d={MAP_PATH} fill={bg} stroke={light ? 'none' : '#64748B'} strokeWidth="8"/>
-    <path d={MAP_PATH} stroke={`url(#${mapGradientId})`} strokeWidth="4.5"/>
+    <use href={`#${mapPathId}`} stroke={light ? 'none' : '#64748B'} strokeWidth="8" />
+    <use href={`#${mapPathId}`} stroke={`url(#${mapGradientId})`} strokeWidth="4.5" />
   </g>
  </svg>
 }

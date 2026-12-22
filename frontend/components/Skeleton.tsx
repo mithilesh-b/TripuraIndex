@@ -66,7 +66,7 @@ export function JobCategoriesPlaceholder() {
   return <div><Skeleton className="mb-4 h-7 w-80 max-w-full" /><div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{Array.from({ length: 8 }, (_, i) => <div key={i} className="flex gap-3 rounded-xl border border-[var(--rule)] bg-[var(--surface)] p-4"><Skeleton className="size-5"/><div className="flex-1"><Skeleton className="h-5 w-4/5" /><SkeletonText className="mt-2" lines={2} /><Skeleton className="mt-2 h-3 w-20" /></div></div>)}</div></div>;
 }
 
-export type HomeSection = 'jobs' | 'job-alerts' | 'latest-news' | 'district-links' | 'job-categories' | 'deadlines' | 'ads' | 'stories' | 'education' | 'schemes' | 'districts' | 'events';
+export type HomeSection = 'jobs' | 'job-alerts' | 'latest-news' | 'job-categories' | 'deadlines' | 'ads' | 'education' | 'schemes' | 'districts' | 'events';
 
 export function SectionSkeleton({ section, label }: { section: HomeSection; label?: string }) {
   if (section === 'job-categories') return <LoadingRegion label={label}><JobCategoriesPlaceholder /></LoadingRegion>;
@@ -90,8 +90,8 @@ export function SectionSkeleton({ section, label }: { section: HomeSection; labe
       </div>
     </LoadingRegion>
   );
-  if (section === 'district-links') return <LoadingRegion label={label}><ShortcutRowPlaceholder /></LoadingRegion>;
-  if (section === 'job-alerts' || section === 'latest-news') return <LoadingRegion label={label} className="h-full rounded-2xl border border-[var(--rule)] bg-[var(--surface)] p-5"><Skeleton className="mb-5 h-6 w-40 !rounded-full"/><SkeletonRows count={4} lines={2}/>{section==='job-alerts'&&<Skeleton className="mt-4 h-10 w-full"/>}</LoadingRegion>;
+  if (section === 'job-alerts') return <LoadingRegion label={label} className="h-full rounded-2xl border border-[var(--rule)] bg-[var(--surface)] p-4"><Skeleton className="mb-2 h-6 w-36 !rounded-full"/><div className="space-y-2">{Array.from({length:4},(_,index)=><div key={index} className="space-y-1 border-b border-[var(--rule)] pb-1.5"><Skeleton className="h-3 w-5/6"/><Skeleton className="h-2.5 w-24"/></div>)}</div><Skeleton className="mt-2 h-7 w-full"/></LoadingRegion>;
+  if (section === 'latest-news') return <LoadingRegion label={label} className="h-full rounded-2xl border border-[var(--rule)] bg-[var(--surface)] p-5"><Skeleton className="mb-5 h-6 w-40 !rounded-full"/><SkeletonRows count={4} lines={2}/></LoadingRegion>;
   return <LoadingRegion label={label} className="min-w-0">
     {section === 'ads' ? <>
       <Skeleton className="mx-auto mb-3 h-3 w-40" />
@@ -100,14 +100,19 @@ export function SectionSkeleton({ section, label }: { section: HomeSection; labe
     </> : <>
       <SkeletonHeading />
       {section === 'districts' ? <div className="mt-6 grid items-start gap-8 lg:grid-cols-2"><div className="rounded-lg bg-[var(--surface-soft)] p-3 md:p-5"><DistrictMapPlaceholder compact /></div><SkeletonRows count={8} lines={1} /></div>
-        : section === 'stories' ? <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">{Array.from({ length: 4 }, (_, i) => <div key={i} className="flex min-h-48 flex-col rounded-2xl border border-[var(--rule)] bg-[var(--surface-soft)] p-3"><Skeleton className="aspect-[16/10] w-full"/><Skeleton className="mb-5 mt-2 h-3 w-24"/><SkeletonText lines={3} /><Skeleton className="mt-3 h-3 w-24" /></div>)}</div>
         : <><SkeletonRows count={section === 'deadlines' ? 4 : 3} dates={section === 'deadlines'} roomy={section === 'events'} />{section === 'deadlines' && <div className="mt-3 space-y-6 border-t border-[var(--rule)] pt-5"><Skeleton className="h-4 w-44" /><Skeleton className="h-4 w-40" /><Skeleton className="h-4 w-36" /></div>}</>}
     </>}
   </LoadingRegion>;
 }
 
 export function TopStoriesSkeleton() {
-  return <LoadingRegion><div className="grid min-h-[340px] gap-6 rounded-2xl border border-[var(--rule)] bg-[var(--surface)] p-6 sm:grid-cols-[1.1fr_1fr]"><div className="flex flex-col justify-center"><Skeleton className="mb-5 h-7 w-32 !rounded-full"/><Skeleton className="h-8 w-full"/><Skeleton className="mt-3 h-8 w-4/5"/><SkeletonText className="mt-5"/><Skeleton className="mt-6 h-3 w-40"/><Skeleton className="mt-7 h-4 w-28"/></div><div><Skeleton className="aspect-[4/3] w-full sm:aspect-square"/><Skeleton className="mt-2 h-3 w-36"/></div></div></LoadingRegion>;
+  return <LoadingRegion className="h-full rounded-2xl border border-[var(--rule)] bg-[var(--surface)] p-5"><div className="flex min-h-36 flex-col justify-center">
+    <Skeleton className="mb-3 h-6 w-32 !rounded-full"/>
+    <Skeleton className="h-7 w-4/5"/>
+    <Skeleton className="mt-2 h-7 w-2/3"/>
+    <Skeleton className="mt-3 h-3 w-40"/>
+    <Skeleton className="mt-3 h-4 w-28"/>
+  </div></LoadingRegion>;
 }
 
 function ShortcutRowPlaceholder() {
@@ -122,18 +127,15 @@ export function HomeSkeleton() {
     <div className="grid gap-6 lg:grid-cols-[2.05fr_1fr]">
       <TopStoriesSkeleton />
       <SectionSkeleton section="job-alerts" />
-      <div className={`${homeStyles.jobColumn} min-w-0`}>
+      <div className={`${homeStyles.panel} ${homeStyles.jobColumn} min-w-0`}>
         <SectionSkeleton section="jobs" />
-        <div className={`${homeStyles.panel} ${homeStyles.shortcuts}`}>
-          <nav aria-hidden="true"><ShortcutRowPlaceholder /></nav>
-          <div><SectionSkeleton section="district-links" /></div>
-        </div>
+        <div className={homeStyles.trendingRow} aria-hidden="true"><ShortcutRowPlaceholder /></div>
       </div>
       <div className={homeStyles.sidebar}><SectionSkeleton section="latest-news" /></div>
     </div>
     <SectionSkeleton section="job-categories" />
     <SectionSkeleton section="deadlines" />
-    <SectionSkeleton section="ads" /><SectionSkeleton section="stories" />
+    <SectionSkeleton section="ads" />
     <div className="grid gap-8 md:grid-cols-2"><SectionSkeleton section="education" /><SectionSkeleton section="schemes" /></div>
     <SectionSkeleton section="districts" />
   </div>;

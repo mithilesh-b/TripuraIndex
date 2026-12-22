@@ -56,18 +56,18 @@ export function Deadlines({ items: deadlines, lang }: SectionProps<Deadline>) {
     [t(lang, 'appr'), '/jobs/apprenticeships'],
   ];
   return (
-    <section>
+    <section className={styles.deadlines}>
       <Heading title={bn ? 'আবেদনের শেষ তারিখ' : 'Upcoming deadlines'} href="/recruitment-calendar" link={bn ? 'ক্যালেন্ডার' : 'Calendar'} />
-      <ul className={styles.rows}>
+      <ul className={`${styles.rows} ${styles.deadlineRows}`}>
         {deadlines.map(event => (
           <li key={event.id}>
-            <Link href={`/jobs/${event.slug}`} className="flex items-center gap-4 py-4">
-              <time dateTime={event.date} className="w-16 shrink-0 border-r border-[var(--rule)] pr-3 text-center text-[var(--accent)]">
-                <span className="block text-xl font-semibold">{new Date(event.date).toLocaleDateString(bn ? 'bn-IN' : 'en-IN', { day: '2-digit', timeZone: 'Asia/Kolkata' })}</span>
+            <Link href={`/jobs/${event.slug}`} className="flex items-center gap-3 py-2.5">
+              <time dateTime={event.date} className="w-12 shrink-0 border-r border-[var(--rule)] pr-2 text-center text-[var(--accent)]">
+                <span className="block text-lg font-semibold">{new Date(event.date).toLocaleDateString(bn ? 'bn-IN' : 'en-IN', { day: '2-digit', timeZone: 'Asia/Kolkata' })}</span>
                 <span className="block text-xs font-medium uppercase">{new Date(event.date).toLocaleDateString(bn ? 'bn-IN' : 'en-IN', { month: 'short', timeZone: 'Asia/Kolkata' })}</span>
               </time>
-              <div>
-                <h3 className="text-[15px] font-medium">{event.title}</h3>
+              <div className="min-w-0">
+                <h3 className="text-sm font-medium">{event.title}</h3>
                 <p className={styles.meta}>{event.organization}</p>
               </div>
             </Link>
@@ -75,10 +75,10 @@ export function Deadlines({ items: deadlines, lang }: SectionProps<Deadline>) {
         ))}
       </ul>
       {!deadlines.length && <p className="py-4 text-sm text-[var(--muted)]">{bn ? 'আসন্ন সময়সীমা নেই।' : 'No upcoming deadlines.'}</p>}
-      <nav aria-label={t(lang, 'jobs')} className="mt-3 border-t border-[var(--rule)] text-sm font-medium">
+      <nav aria-label={t(lang, 'jobs')} className={styles.deadlineLinks}>
         {categories.map(([title, href]) => (
-          <Link key={href} href={href} className="flex items-center justify-between border-b border-[var(--rule)] py-3.5">
-            {title}<ArrowRight size={16} className="text-[var(--accent)]" aria-hidden />
+          <Link key={href} href={href} className="ui-chip">
+            {title}<ArrowRight size={12} className="text-[var(--accent)]" aria-hidden />
           </Link>
         ))}
       </nav>

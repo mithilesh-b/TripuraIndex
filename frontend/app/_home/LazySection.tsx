@@ -8,7 +8,6 @@ const views = {
   'job-categories': () => import('./Categories').then(module => module.default),
   jobs: () => import('./Dashboard').then(module => module.JobsPortal),
   'job-alerts': () => import('./Dashboard').then(module => module.JobAlerts),
-  'district-links': () => import('./Dashboard').then(module => module.DistrictLinks),
   deadlines: () => import('./Recruitment').then(module => module.Deadlines),
   ads: () => import('./Advertising').then(module => module.default),
   education: () => import('./Resources').then(module => module.Education),

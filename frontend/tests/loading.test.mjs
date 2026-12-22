@@ -363,8 +363,14 @@ test('tourism combines credited photographs, an official directory and all eight
   assert.equal((html.match(/<img [^>]*alt="[^"]+"/g) || []).length, 10);
 });
 
-test('the homepage event card shows today’s listings and events links lead to tourism', async () => {
+test('the homepage introduces Tripura and shows today’s events with the tourism links', async () => {
   const { html } = await readPage('/');
+  assert.match(html, /<h1 id="discover-tripura-title"[^>]*>Discover Tripura<\/h1>/);
+  assert.match(html, /From palace domes to festival lights/);
+  assert.match(html, /href="\/tourism#ujjayanta-palace"/);
+  assert.match(html, /href="\/tourism#tripura-sundari"/);
+  assert.match(html, /aria-label="Play the 28-second Tripura film"/);
+  assert.doesNotMatch(html, /<iframe[^>]*loom\.com/);
   assert.match(html, /id="home-events-title"/);
   assert.match(html, /What’s live/);
   assert.match(html, /<a[^>]*>Today programme fixture<span role="img" aria-label="Live now"/);
@@ -423,13 +429,28 @@ test('homepage ranks recent public safety stories, removes repeats and keeps sid
     published_at:new Date(Date.now() - (i===6 ? 180 : i)*3600000).toISOString()}));
   try {
     const {html} = await readPage('/');
-    assert.match(html, /<h1[^>]*>Tripura flood warning<\/h1>/);
+    assert.match(html, /<h2[^>]*>Tripura flood warning<\/h2>/);
     const sidebar = html.match(/<section[^>]+aria-labelledby="latest-news-title"[^>]*>([\s\S]*?)<\/section>/)?.[1];
     assert.ok(sidebar);
     assert.match(sidebar, /আগরতলায় জরুরি সতর্কতা/);
     assert.doesNotMatch(sidebar, /<img|<figure|photo-unavailable|Tripura flood warning|Old evacuation warning/);
     assert.equal((sidebar.match(/<li[ >]/g)||[]).length,4);
     assert.doesNotMatch(html, /href="\/news\/story-2"/);
+    assert.doesNotMatch(html, /More from Tripura/);
+    assert.doesNotMatch(html, /district-links|District quick links/);
+  } finally { homeNews = []; }
+});
+
+test('a lead story with an available illustration stays text-only on the homepage', async () => {
+  homeNews = [{
+    id: 'palace-story', slug: 'palace-story', title: 'Ujjayanta Palace museum opens a new gallery',
+    category: 'tourism', publisher: 'Local desk', published_at: new Date().toISOString(),
+  }];
+  try {
+    const { html } = await readPage('/');
+    const lead = html.match(/<article[^>]*class="[^"]*leadPanel[^"]*"[^>]*>([\s\S]*?)<\/article>/)?.[1];
+    assert.match(lead, /<h2[^>]*>Ujjayanta Palace museum opens a new gallery<\/h2>/);
+    assert.doesNotMatch(lead, /<img|<figure/);
   } finally { homeNews = []; }
 });
 
