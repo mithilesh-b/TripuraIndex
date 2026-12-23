@@ -10,7 +10,7 @@ import ContentRefresh from '@/components/ContentRefresh';
 import Icon from '@/components/Icon';
 import LiveIndicator from '@/components/LiveIndicator';
 import { api, siteUrl } from '@/lib/api';
-import { breadcrumbs, pageMetadata, type SearchParams } from '@/lib/seo';
+import { breadcrumbs, organizationId, pageMetadata, websiteId, type SearchParams } from '@/lib/seo';
 import { eventDateLabel, festivalState, indiaToday, isEventLive, isListedFestivalStop, upcomingEvents } from '@/lib/tripura-events';
 import {
   featuredPlaces, festivalEnd, festivalReviewedOn, festivalStart,
@@ -28,7 +28,11 @@ export function generateMetadata({ searchParams }: Props): Metadata {
     bn ? 'ত্রিপুরা পর্যটন ও অনুষ্ঠান' : 'Tripura Tourism, Places to Visit and Events',
     bn ? 'ত্রিপুরার রাজপ্রাসাদ, পাহাড়, মন্দির ও হ্রদ ঘুরে দেখুন। সরকারি ভ্রমণ তথ্য ও ঘোষিত অনুষ্ঠানের সময়সূচি খুঁজুন।'
       : 'Explore Tripura’s palaces, hills, temples and lakes, with photos, official visitor information and announced event dates.');
-  return { ...result, alternates: { ...result.alternates, languages } };
+  return {
+    ...result,
+    openGraph: { ...result.openGraph, locale: bn ? 'bn_IN' : 'en_IN' },
+    alternates: { ...result.alternates, languages },
+  };
 }
 
 type DirectoryItem = { id: string; title: string; source_url: string };
@@ -154,6 +158,15 @@ export default async function TourismPage({ searchParams }: Props) {
     <div lang={bn ? 'bn' : 'en'} className={styles.shell}>
       <div className={`container-x ${styles.page}`}>
         <ContentRefresh />
+        <JsonLd data={{
+          '@context': 'https://schema.org', '@type': 'WebPage', '@id': `${siteUrl}${path}#webpage`,
+          name: bn ? 'ত্রিপুরা পর্যটন, দর্শনীয় স্থান ও অনুষ্ঠান' : 'Tripura Tourism, Places to Visit and Events',
+          description: bn
+            ? 'ত্রিপুরার প্রাসাদ, পাহাড়, মন্দির, হ্রদ, সরকারি পর্যটন তথ্য ও ঘোষিত অনুষ্ঠানের তারিখ।'
+            : 'Explore Tripura palaces, hills, temples and lakes with photos, official visitor information and announced event dates.',
+          url: `${siteUrl}${path}`, inLanguage: bn ? 'bn-IN' : 'en-IN',
+          isPartOf: { '@id': websiteId }, publisher: { '@id': organizationId },
+        }} />
         <JsonLd data={breadcrumbs([{ name: 'Home', path: '/' }, { name: bn ? 'পর্যটন' : 'Tourism', path }])} />
         <JsonLd data={{
           '@context': 'https://schema.org', '@type': 'ItemList', name: bn ? 'দর্শনীয় স্থান' : 'Places to visit in Tripura',

@@ -4,10 +4,9 @@ import { cookies } from "next/headers";
 import ArrowRight01Icon from "@hugeicons/core-free-icons/ArrowRight01Icon";
 import FireIcon from "@hugeicons/core-free-icons/FireIcon";
 import FlashIcon from "@hugeicons/core-free-icons/FlashIcon";
-import { api, siteUrl } from "@/lib/api";
+import { api } from "@/lib/api";
 import { pageMetadata } from "@/lib/seo";
 import { t } from "@/lib/i18n";
-import { JsonLd } from "@/components/Cards";
 import { topStories } from "./_home/top-stories";
 import DiscoverTripura from "./_home/DiscoverTripura";
 import LazySection from "./_home/LazySection";
@@ -21,8 +20,8 @@ import styles from "./home.module.css";
 export const dynamic = "force-dynamic";
 export const metadata = pageMetadata(
   "/",
-  "Tripura News, Jobs & Tourism",
-  "Read Tripura headlines with source links. Find government and private job notices, recruitment deadlines, district guides and tourism events.",
+  "Tripura Govt Jobs, News, Admit Cards & Results",
+  "Tripura Index brings verified Tripura news with source links, government and private job notices, admit cards, results, recruitment deadlines, district guides and tourism events.",
 );
 
 async function LeadStory({
@@ -141,28 +140,6 @@ export default function Home() {
           pauseWhile={
             '#tripura-film[data-view="player"], #tripura-film[data-view="ended"]:focus-within'
           }
-        />
-        <JsonLd
-          data={{
-            "@context": "https://schema.org",
-            "@graph": [
-              {
-                "@type": "Organization",
-                "@id": `${siteUrl}/#publisher`,
-                name: "Tripura Index",
-                url: siteUrl,
-                logo: `${siteUrl}/icon.svg`,
-              },
-              {
-                "@type": "WebSite",
-                "@id": `${siteUrl}/#website`,
-                name: "Tripura Index",
-                url: siteUrl,
-                inLanguage: ["en", "bn"],
-                publisher: { "@id": `${siteUrl}/#publisher` },
-              },
-            ],
-          }}
         />
         <DiscoverTripura bn={bn} />
         <div className={styles.dashboard}>

@@ -1,5 +1,5 @@
 import { api, siteUrl } from '@/lib/api';
-import { breadcrumbs, detailPath, noIndex, pageMetadata } from '@/lib/seo';
+import { breadcrumbs, detailPath, noIndex, organizationId, pageMetadata, websiteId } from '@/lib/seo';
 import { NewsCard, JobCard, AdCard, Empty, Crumb, JsonLd } from '@/components/Cards';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -27,7 +27,8 @@ export default async function Page({ params, searchParams }: any) {
   const stats: [string, any][] = [[bn ? 'নিয়োগ বিজ্ঞপ্তি' : 'Job notices', st.active_jobs], [bn ? 'প্রকাশিত খবর' : 'Published headlines', st.news], [bn ? 'আসন্ন ডেডলাইন' : 'Upcoming deadlines', st.upcoming_deadlines], [bn ? 'ঘোষণা' : 'Announcements', st.announcements], [bn ? 'স্থানীয় বিজ্ঞাপন' : 'Local promotions', st.active_promotions]];
   return (
     <div className="site-page container-x py-8 md:py-10">
-      <JsonLd data={{ '@context': 'https://schema.org', '@type': 'AdministrativeArea', name: d.name, alternateName: d.name_bn || undefined, containedInPlace: { '@type': 'State', name: 'Tripura', containedInPlace: { '@type': 'Country', name: 'India' } }, url: `${siteUrl}${path}`, sameAs: d.official_website || undefined }} />
+      <JsonLd data={{ '@context': 'https://schema.org', '@type': 'AdministrativeArea', '@id': `${siteUrl}${path}#district`, name: d.name, alternateName: d.name_bn || undefined, containedInPlace: { '@type': 'State', name: 'Tripura', containedInPlace: { '@type': 'Country', name: 'India' } }, url: `${siteUrl}${path}`, sameAs: d.official_website || undefined }} />
+      <JsonLd data={{ '@context': 'https://schema.org', '@type': 'WebPage', '@id': `${siteUrl}${path}#webpage`, name: bn ? `${d.name_bn || d.name} জেলা` : `${d.name} District News, Jobs and Updates`, url: `${siteUrl}${path}`, inLanguage: bn ? 'bn-IN' : 'en-IN', isPartOf: { '@id': websiteId }, publisher: { '@id': organizationId }, about: { '@id': `${siteUrl}${path}#district` } }} />
       <JsonLd data={breadcrumbs([{ name: 'Home', path: '/' }, { name: 'Districts', path: '/districts' }, { name: d.name, path }])} />
       <div className="grid items-start gap-10 lg:grid-cols-[1fr_360px]">
         <div className="min-w-0">

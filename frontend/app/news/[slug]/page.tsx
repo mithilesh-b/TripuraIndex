@@ -5,7 +5,7 @@ import { getNewsPhoto } from '@/lib/news-photos';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { cookies } from 'next/headers';
-import { breadcrumbs, detailPath, isOriginalArticle, newsCategories, newsMetadata, noIndex, pageMetadata, publicationDate } from '@/lib/seo';
+import { breadcrumbs, detailPath, isOriginalArticle, newsCategories, newsMetadata, noIndex, organizationId, pageMetadata, publicationDate, websiteId } from '@/lib/seo';
 import { cache } from 'react';
 import { ArrowRight, ArrowUpRight, Bookmark, Share2 } from 'lucide-react';
 import type { Metadata } from 'next';
@@ -24,7 +24,13 @@ export async function generateMetadata({ params }: any): Promise<Metadata> {
   }
   const result = pageMetadata(detailPath('news', n.slug), n.title, (n.summary || n.title).slice(0, 160));
   if (isOriginalArticle(n)) {
-    result.openGraph = { ...result.openGraph, type: 'article', publishedTime: publicationDate(n.published_at) };
+    result.openGraph = {
+      ...result.openGraph,
+      type: 'article',
+      publishedTime: publicationDate(n.published_at),
+      modifiedTime: publicationDate(n.last_checked_at) || publicationDate(n.published_at),
+      section: n.category ? n.category.replaceAll('-', ' ') : undefined,
+    };
   }
   return result;
 }
@@ -106,20 +112,33 @@ export default async function Page({ params }: any) {
   const original = isOriginalArticle(n);
   const published = publicationDate(n.published_at);
   const contentLanguage = bn && n.title_bn ? 'bn' : n.language === 'bn' ? 'bn' : 'en';
+  const schemaLanguage = contentLanguage === 'bn' ? 'bn-IN' : 'en-IN';
   const related = n.related || [];
-  const hasPhoto = Boolean(getNewsPhoto(n));
+  const photo = getNewsPhoto(n);
+  const hasPhoto = Boolean(photo);
+  const modified = publicationDate(n.last_checked_at) || published;
+  const pageUrl = `${siteUrl}${path}`;
 
   return (
     <article lang={lang} className={styles.shell}>
       <div className={`container-x ${styles.page}`}>
         <JsonLd data={original ? {
-          '@context': 'https://schema.org', '@type': 'NewsArticle', headline: title,
-          url: siteUrl + path, mainEntityOfPage: siteUrl + path, inLanguage: contentLanguage,
-          datePublished: published,
-          author: { '@type': 'Organization', name: 'Tripura Index', url: siteUrl },
-          publisher: { '@id': `${siteUrl}/#publisher` },
+          '@context': 'https://schema.org', '@type': 'NewsArticle', '@id': `${pageUrl}#article`,
+          headline: title, description: summary || title,
+          url: pageUrl, mainEntityOfPage: { '@type': 'WebPage', '@id': pageUrl },
+          inLanguage: schemaLanguage, datePublished: published, dateModified: modified,
+          ...(photo ? { image: [new URL(photo.src, siteUrl).href] } : {}),
+          ...(category ? { articleSection: category } : {}),
+          isAccessibleForFree: true,
+          author: { '@type': 'Organization', name: 'Tripura Index', url: `${siteUrl}/about` },
+          publisher: { '@id': organizationId },
+          isPartOf: { '@id': websiteId },
         } : {
-          '@context': 'https://schema.org', '@type': 'WebPage', name: title, url: siteUrl + path,
+          '@context': 'https://schema.org', '@type': 'WebPage', '@id': `${pageUrl}#webpage`,
+          name: title, description: summary || title, url: pageUrl,
+          inLanguage: schemaLanguage, datePublished: published, dateModified: modified,
+          isPartOf: { '@id': websiteId }, publisher: { '@id': organizationId },
+          ...(n.publisher ? { about: { '@type': 'Organization', name: n.publisher } } : {}),
           ...(n.source_url && { citation: {
             '@type': 'CreativeWork', url: n.source_url, name: n.title, datePublished: published,
             ...(n.publisher && { publisher: { '@type': 'Organization', name: n.publisher } }),

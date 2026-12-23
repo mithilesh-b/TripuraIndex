@@ -1,4 +1,4 @@
-import { api } from '@/lib/api';
+import { api, siteUrl } from '@/lib/api';
 import Link from 'next/link';
 import { Crumb, JsonLd } from '@/components/Cards';
 import { cookies } from 'next/headers';
@@ -7,7 +7,7 @@ import RotateCcwIcon from '@hugeicons/core-free-icons/RotateCcwIcon';
 import Search01Icon from '@hugeicons/core-free-icons/Search01Icon';
 import DistrictMap from '@/components/DistrictMap';
 import Icon from '@/components/Icon';
-import { pageMetadata } from '@/lib/seo';
+import { breadcrumbs, faqPage, pageMetadata } from '@/lib/seo';
 import styles from './districts.module.css';
 
 export const dynamic = 'force-dynamic';
@@ -22,9 +22,25 @@ export default async function Page() {
   const lang = cookies().get('ti_lang')?.value === 'bn' ? 'bn' : 'en';
   const bn = lang === 'bn';
   const totalJobs = D.reduce((a: number, d: any) => a + (d.jobs_count || 0), 0);
+  const faqs = [
+    {
+      question: bn ? 'ত্রিপুরায় সর্বশেষ চাকরি কী কী?' : 'What are the latest jobs in Tripura?',
+      answer: bn
+        ? `বর্তমানে আটটি জেলায় মোট ${totalJobs}টি জেলা-নির্ধারিত প্রকাশিত বিজ্ঞপ্তি আছে (রাজ্যব্যাপী বিজ্ঞপ্তি জেলা গণনায় ধরা হয়নি)।`
+        : `There are currently ${totalJobs} district-assigned published vacancies across the eight districts (statewide notices excluded from district counts).`,
+    },
+    {
+      question: bn ? 'আগরতলা কোন জেলায়?' : 'Which district is Agartala in?',
+      answer: bn
+        ? 'আগরতলা পশ্চিম ত্রিপুরা জেলার সদর দপ্তর।'
+        : 'Agartala is the headquarters of West Tripura district.',
+    },
+  ];
   return (
     <div lang={lang} className={styles.shell}>
       <div className={`container-x ${styles.page}`}>
+        <JsonLd data={breadcrumbs([{ name: 'Home', path: '/' }, { name: 'Districts', path: '/districts' }])} />
+        <JsonLd data={faqPage(faqs)} />
         <JsonLd
           data={{
             '@context': 'https://schema.org',
@@ -34,7 +50,7 @@ export default async function Page() {
               '@type': 'ListItem',
               position: i + 1,
               name: d.name,
-              url: `https://tripuraindex.in/districts/${d.slug}`,
+              url: `${siteUrl}/districts/${d.slug}`,
             })),
           }}
         />
@@ -92,26 +108,17 @@ export default async function Page() {
             <h2 className={styles.sectionTitle}>{bn ? 'সাধারণ প্রশ্ন' : 'Common questions'}</h2>
           </div>
           <div className={styles.faqList}>
-            <div className={styles.faqItem}>
-              <h3 className={styles.faqQuestion}>
-                {bn ? 'ত্রিপুরায় সর্বশেষ চাকরি কী কী?' : 'What are the latest jobs in Tripura?'}
-              </h3>
-              <p className={styles.faqAnswer}>
-                {bn
-                  ? `বর্তমানে আটটি জেলায় মোট ${totalJobs}টি জেলা-নির্ধারিত প্রকাশিত বিজ্ঞপ্তি আছে (রাজ্যব্যাপী বিজ্ঞপ্তি জেলা গণনায় ধরা হয়নি)।`
-                  : `There are currently ${totalJobs} district-assigned published vacancies across the eight districts (statewide notices excluded from district counts).`}{' '}
-                <Link href="/jobs">{bn ? 'সব চাকরি দেখুন' : 'Browse all jobs'}</Link>
-              </p>
-            </div>
-            <div className={styles.faqItem}>
-              <h3 className={styles.faqQuestion}>
-                {bn ? 'আগরতলা কোন জেলায়?' : 'Which district is Agartala in?'}
-              </h3>
-              <p className={styles.faqAnswer}>
-                {bn ? 'আগরতলা পশ্চিম ত্রিপুরা জেলার সদর দপ্তর।' : 'Agartala is the headquarters of West Tripura district.'}{' '}
-                <Link href="/districts/west-tripura">{bn ? 'পশ্চিম ত্রিপুরা ড্যাশবোর্ড' : 'West Tripura dashboard'}</Link>
-              </p>
-            </div>
+            {faqs.map(item => (
+              <div key={item.question} className={styles.faqItem}>
+                <h3 className={styles.faqQuestion}>{item.question}</h3>
+                <p className={styles.faqAnswer}>
+                  {item.answer}{' '}
+                  {item === faqs[0]
+                    ? <Link href="/jobs">{bn ? 'সব চাকরি দেখুন' : 'Browse all jobs'}</Link>
+                    : <Link href="/districts/west-tripura">{bn ? 'পশ্চিম ত্রিপুরা ড্যাশবোর্ড' : 'West Tripura dashboard'}</Link>}
+                </p>
+              </div>
+            ))}
           </div>
         </section>
       </div>

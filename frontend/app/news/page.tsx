@@ -1,5 +1,5 @@
-import { api, fmtDate } from '@/lib/api';
-import { Crumb } from '@/components/Cards';
+import { api, fmtDate, siteUrl } from '@/lib/api';
+import { Crumb, JsonLd } from '@/components/Cards';
 import ContentRefresh from '@/components/ContentRefresh';
 import Icon from '@/components/Icon';
 import NewsPhoto from '@/components/NewsPhoto';
@@ -7,7 +7,7 @@ import Link from 'next/link';
 import { cookies } from 'next/headers';
 import ArrowRight01Icon from '@hugeicons/core-free-icons/ArrowRight01Icon';
 import Search01Icon from '@hugeicons/core-free-icons/Search01Icon';
-import { newsCategories, newsMetadata, type SearchParams } from '@/lib/seo';
+import { breadcrumbs, collectionPage, newsCategories, newsMetadata, type SearchParams } from '@/lib/seo';
 import { t, type Lang } from '@/lib/i18n';
 import styles from './news.module.css';
 
@@ -15,7 +15,16 @@ export const dynamic = 'force-dynamic';
 
 export function generateMetadata({ searchParams = {} }: { searchParams?: SearchParams }) {
   const category = typeof searchParams.category === 'string' && newsCategories.includes(searchParams.category) ? searchParams.category : '';
-  return newsMetadata(category, !searchParams.q && !searchParams.district && (!searchParams.category || Boolean(category)));
+  const index = !searchParams.q && !searchParams.district && (!searchParams.category || Boolean(category));
+  const result = newsMetadata(category, index);
+  const parsedPage = Number.parseInt(typeof searchParams.page === 'string' ? searchParams.page : '1', 10);
+  if (Number.isSafeInteger(parsedPage) && parsedPage > 1) {
+    const params = new URLSearchParams();
+    if (category) params.set('category', category);
+    params.set('page', String(parsedPage));
+    result.alternates = { ...result.alternates, canonical: `${siteUrl}/news?${params}` };
+  }
+  return result;
 }
 
 type NewsItem = {
@@ -96,10 +105,30 @@ export default async function Page({ searchParams = {} }: { searchParams?: Searc
     return query ? `/news?${query}` : '/news';
   };
   const active = filters.get('category');
+  const canonicalParams = new URLSearchParams(filters);
+  if (page > 1) canonicalParams.set('page', String(page));
+  const listPath = canonicalParams.size ? `/news?${canonicalParams}` : '/news';
+  const listTitle = active ? `Tripura News on ${active.replaceAll('-', ' ')}` : 'Tripura News';
   return (
     <div lang={lang} className={styles.shell}>
       <div className={`container-x ${styles.page}`}>
         <ContentRefresh />
+        <JsonLd data={breadcrumbs([{ name: 'Home', path: '/' }, { name: 'News', path: '/news' }, ...(active ? [{ name: active.replaceAll('-', ' '), path: listPath }] : [])])} />
+        {data && items.length > 0 && (
+          <JsonLd data={collectionPage({
+            name: bn ? 'ত্রিপুরার খবর' : listTitle,
+            description: bn
+              ? 'মূল উৎসের শিরোনাম ও লিংকসহ ত্রিপুরার সাম্প্রতিক খবর।'
+              : 'Recent Tripura headlines with publisher attribution and links to original reports.',
+            path: listPath,
+            language: bn ? 'bn-IN' : 'en-IN',
+            items: items.map(story => ({
+              name: bn && story.title_bn ? story.title_bn : story.title,
+              url: `/news/${story.slug}`,
+              description: bn && story.summary_bn ? story.summary_bn : story.summary,
+            })),
+          })} />
+        )}
         <Crumb items={[{ label: bn ? 'হোম' : 'Home', href: '/' }, { label: bn ? 'খবর' : 'News' }]} />
         <header className={styles.masthead}>
           <div className={styles.mastheadRow}>

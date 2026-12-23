@@ -138,6 +138,9 @@ export default function Chrome({ lang, initialDark = false, children }: { lang: 
           <div>
             <b className="site-footer__heading">Tripura Index</b>
             <ul className="site-footer__links">
+              <li><Link href="/about">{bn ? 'আমাদের সম্পর্কে' : 'About Tripura Index'}</Link></li>
+              <li><Link href="/faq">{bn ? 'সাধারণ প্রশ্ন' : 'FAQ'}</Link></li>
+              <li><Link href="/contact">{bn ? 'যোগাযোগ ও সংশোধন' : 'Contact & corrections'}</Link></li>
               <li><Link href="/editorial-policy">{bn ? 'সম্পাদকীয় নীতি' : 'Editorial & source policy'}</Link></li>
               <li><Link href="/photo-credits">{bn ? 'ছবির উৎস ও লাইসেন্স' : 'Photo credits & licenses'}</Link></li>
               <li><button type="button" onClick={() => setAskOpen(true)} className="site-footer__link-btn">{t(lang, 'ask')}</button></li>

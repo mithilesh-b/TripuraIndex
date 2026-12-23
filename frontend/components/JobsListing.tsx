@@ -23,7 +23,7 @@ import JobCategories from './JobCategories';
 import JobTrending from './JobTrending';
 import { JOB_FILTER_CATEGORIES } from '@/lib/job-categories';
 import { t, type Lang } from '@/lib/i18n';
-import { breadcrumbs } from '@/lib/seo';
+import { breadcrumbs, collectionPage } from '@/lib/seo';
 import styles from './jobs-listing.module.css';
 
 type Params = Record<string, string | string[] | undefined>;
@@ -142,6 +142,19 @@ export default async function JobsListing({ searchParams = {} }: { searchParams?
       <div className={`container-x ${styles.page}`}>
         <ContentRefresh />
         <JsonLd data={breadcrumbs([{ name: 'Home', path: '/' }, { name: 'Jobs', path: '/jobs' }])} />
+        {data && items.length > 0 && (
+          <JsonLd data={collectionPage({
+            name: selected ? (bn ? selected.titleBn : selected.title) : 'Tripura Jobs and Recruitment',
+            description: 'Published Tripura recruitment notices, results, admit cards and application deadlines with official source links.',
+            path: `/jobs${params.size ? `?${params}` : ''}`,
+            language: bn ? 'bn-IN' : 'en-IN',
+            items: items.map((job: any) => ({
+              name: bn && job.title_bn ? job.title_bn : job.title,
+              url: `/jobs/${job.slug}`,
+              description: [job.organization, job.deadline ? `Deadline ${fmtDate(job.deadline)}` : ''].filter(Boolean).join(' · ') || undefined,
+            })),
+          })} />
+        )}
         <Crumb items={[{ label: bn ? 'হোম' : 'Home', href: '/' }, { label: bn ? 'চাকরি' : 'Jobs' }]} />
         <header className={styles.masthead}>
           <div className={styles.mastheadRow}>

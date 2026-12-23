@@ -37,7 +37,7 @@ function SponsorCard({ ad, bn }: { ad: any; bn: boolean }) {
           <div className={styles.sponsorMedia}>
             <ContentImage
               src={ad.image_url}
-              alt=""
+              alt={`${ad.business_name ? `${ad.business_name}: ` : ""}${title}`}
               className={styles.sponsorImage}
             />
             <span className={styles.sponsorBadge}>

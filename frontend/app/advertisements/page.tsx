@@ -60,7 +60,7 @@ export default async function Page({ searchParams }: any) {
                 <article key={a.id} className={styles.adCard}>
                   <Link href={`/advertisements/${a.slug}`} className={styles.adLink}>
                     <div className={styles.adMedia}>
-                      <ContentImage src={a.image_url} alt="" className={styles.adImage} />
+                      <ContentImage src={a.image_url} alt={`${a.business_name ? `${a.business_name}: ` : ''}${bn && a.title_bn ? a.title_bn : a.title}`} className={styles.adImage} />
                     </div>
                     <div className={styles.adBody}>
                       <span className={styles.adLabel}>{t(lang, 'sponsored')}</span>

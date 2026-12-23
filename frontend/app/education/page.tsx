@@ -1,9 +1,9 @@
 import { api } from '@/lib/api';
-import { Empty, Crumb } from '@/components/Cards';
+import { Empty, Crumb, JsonLd } from '@/components/Cards';
 import { cookies } from 'next/headers';
 import { ArrowUpRight } from 'lucide-react';
 export const dynamic = 'force-dynamic';
-import { pageMetadata } from '@/lib/seo';
+import { breadcrumbs, collectionPage, pageMetadata } from '@/lib/seo';
 export const metadata = pageMetadata('/education', 'Tripura Education Updates', 'Find TBSE, Tripura University, admissions, scholarships and entrance exam notices with source links.');
 export default async function Page() {
   const lang = cookies().get('ti_lang')?.value === 'bn' ? 'bn' : 'en';
@@ -11,6 +11,16 @@ export default async function Page() {
   const E = await api('/api/education') || [];
   return (
     <div className="site-page container-x py-8 md:py-10">
+      <JsonLd data={breadcrumbs([{ name: 'Home', path: '/' }, { name: 'Education', path: '/education' }])} />
+      {E.length > 0 && (
+        <JsonLd data={collectionPage({
+          name: 'Tripura Education Updates',
+          description: 'TBSE, Tripura University, admission, scholarship and entrance examination notices with official source links.',
+          path: '/education',
+          language: bn ? 'bn-IN' : 'en-IN',
+          items: E.map((e: any) => ({ name: bn && e.title_bn ? e.title_bn : e.title, description: e.summary || undefined })),
+        })} />
+      )}
       <Crumb items={[{ label: bn ? 'হোম' : 'Home', href: '/' }, { label: bn ? 'শিক্ষা' : 'Education' }]} />
       <p className="ui-eyebrow">{bn ? 'শিক্ষা' : 'Education'}</p>
       <h1 className="ui-title mt-2">{bn ? 'শিক্ষা ও বৃত্তি' : 'Education & Scholarships'}</h1>
