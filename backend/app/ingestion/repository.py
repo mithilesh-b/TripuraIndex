@@ -3,8 +3,8 @@ from contextlib import contextmanager
 import datetime as dt
 from sqlalchemy import text
 from .. import models as M
-from ..collectors import slugify
-from ..job_categories import notice_type
+from ..utils.collectors import slugify
+from ..utils.job_categories import notice_type
 from . import models as I
 from .identity import canonical_url, fingerprint, identities, semantic_payload, url_identity
 from .parsers import is_official

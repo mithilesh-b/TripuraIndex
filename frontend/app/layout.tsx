@@ -12,6 +12,7 @@ import '@fontsource/noto-serif-bengali/600.css';
 import '@fontsource-variable/instrument-sans/wght.css';
 import './globals.css';
 import Chrome from '@/components/Chrome';
+import SWRProvider from '@/components/SWRProvider';
 import { cookies, headers } from 'next/headers';
 import type { Metadata } from 'next';
 import { siteUrl } from '@/lib/api';
@@ -31,10 +32,12 @@ export const metadata: Metadata = {
 };
 export default function Root({ children }: { children: React.ReactNode }) {
   const tourismLang = headers().get('x-tripura-tourism-lang');
-  const lang = (tourismLang || cookies().get('ti_lang')?.value) === 'bn' ? 'bn' : 'en';
+  const cookieStore = cookies();
+  const lang = (tourismLang || cookieStore.get('ti_lang')?.value) === 'bn' ? 'bn' : 'en';
+  const dark = cookieStore.get('ti_theme')?.value === 'dark';
   return (
-    <html lang={lang}>
-      <body><Chrome lang={lang}>{children}</Chrome></body>
+    <html lang={lang} className={dark ? 'dark' : undefined}>
+      <body><SWRProvider><Chrome lang={lang} initialDark={dark}>{children}</Chrome></SWRProvider></body>
     </html>
   );
 }

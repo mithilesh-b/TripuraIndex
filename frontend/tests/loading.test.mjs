@@ -334,6 +334,23 @@ test('Google callback forwards cancellation without inventing a code', async () 
   assert.equal(target.searchParams.has('code'),false);
 });
 
+test('Facebook callback forwards only OAuth parameters to the API', async () => {
+  const response = await fetch(base + '/api/auth/callback/facebook?code=fb-code&state=browser-state&next=https://wrong.example', {redirect:'manual'});
+  assert.equal(response.status,303);
+  const target = new URL(response.headers.get('location'));
+  assert.equal(target.pathname,'/api/auth/facebook/callback');
+  assert.equal(target.searchParams.get('code'),'fb-code');
+  assert.equal(target.searchParams.get('state'),'browser-state');
+  assert.equal(target.searchParams.has('next'),false);
+  assert.equal(response.headers.get('cache-control'),'no-store');
+  assert.equal(response.headers.get('referrer-policy'),'no-referrer');
+});
+
+test('login page is OAuth-only with no password form or registration link', async () => {
+  const page = await readPage('/login');
+  assert.doesNotMatch(page.html, /type="password"|forgot-password|href="\/register"/);
+});
+
 test('news photos match reviewed subjects and ignore unlicensed publisher image URLs', async () => {
   const page=await readPage('/news?q=photo-fixture');
   for(const id of ['tripura','education','environment','health','technology','weather']) assert.ok(page.html.includes(`data-photo-id="${id}"`),id);

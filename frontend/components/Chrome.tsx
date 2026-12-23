@@ -19,8 +19,8 @@ import AskPanel, { AskTrigger } from './AskPanel';
 import Icon from './Icon';
 import { t, type Lang } from '@/lib/i18n';
 
-export default function Chrome({ lang, children }: { lang: Lang; children: React.ReactNode }) {
-  const [dark, setDark] = useState(false);
+export default function Chrome({ lang, initialDark = false, children }: { lang: Lang; initialDark?: boolean; children: React.ReactNode }) {
+  const [dark, setDark] = useState(initialDark);
   const [open, setOpen] = useState(false);
   const [askOpen, setAskOpen] = useState(false);
   const pathname = usePathname();
@@ -28,6 +28,9 @@ export default function Chrome({ lang, children }: { lang: Lang; children: React
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', dark);
+    // Persist the choice so the server renders the same theme after refresh.
+    const secure = location.protocol === 'https:' ? ';secure' : '';
+    document.cookie = `ti_theme=${dark ? 'dark' : 'light'};path=/;max-age=31536000;samesite=lax${secure}`;
   }, [dark]);
 
   useEffect(() => setOpen(false), [pathname]);

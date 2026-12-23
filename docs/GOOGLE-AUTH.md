@@ -9,10 +9,10 @@ The downloaded client JSON registers `http://localhost:3000/api/auth/callback/go
 1. **Continue with Google** starts `/api/auth/google/login`. The backend records a ten-minute, database-backed attempt in `google_auth_attempts`, with a separate browser cookie, hashed state/nonce, PKCE verifier and the exact callback URL.
 2. Google returns an authorization code to the registered frontend callback, which redirects to the backend callback.
 3. The backend atomically consumes the browser-bound attempt once, exchanges the code with the backend-only client secret and PKCE verifier, and verifies Google's RS256 ID token against its published signing keys. Issuer, audience, authorized party when present, expiry, verified email, subject and nonce are checked.
-4. A linked identity resolves to the same application user. An email match alone cannot link a local account or acquire its permissions. Existing local users sign in with their password and use **Account → Link Google account**, confirming their password.
+4. A linked identity resolves to the same application user. Tripura Index is OAuth-only (Google and Facebook), so an existing account matched by a verified provider email is adopted and any legacy password hash is cleared. Signing in with the other provider links it to the same account.
 5. The backend issues its existing HttpOnly application session. `/auth/complete` exchanges that cookie for the application's frontend token, replacing stale browser tokens before continuing. Google access/refresh tokens are not persisted, and only `openid email profile` is requested.
 
-New Google users have the `user` role. Existing users retain their user ID, password, bookmarks and application role. `external_identities` uniquely binds provider/issuer/subject. Legacy direct Google users are adopted only by their already stored, verified Google subject; they are never inferred from email.
+New Google users have the `user` role. Existing users retain their user ID, bookmarks and application role. `external_identities` uniquely binds provider/issuer/subject. Facebook Login uses the same identity resolution (Graph API `id,name,email`, scopes `email,public_profile`). Legacy direct Google/Facebook users are adopted only by their already stored subject; email matching requires a verified provider email.
 
 The Google Console screenshot shows the app in **Testing** mode. A real sign-in must use an account listed as a test user until the owner changes the project's audience settings. Automated verification reaches Google's sign-in screen without entering account credentials or granting consent.
 
@@ -33,7 +33,7 @@ This uses the hosted REST flow with PyJWT validation. The latest Neon Next.js se
 
 ## Existing accounts and permissions
 
-An email match alone never links a new external identity to an existing account, including an admin account. Sign in using the existing account and use **Account → Google sign-in → Link Google account**. Local-password accounts must confirm their current password. Linking preserves the user ID, password, bookmarks, preferences and application role. A matching verified Google email can mark that local email as verified.
+Email/password authentication has been removed. A verified Google or Facebook email adopts an existing account and preserves the user ID, bookmarks, preferences and application role, while clearing any legacy password hash. Linking the second provider requires no password and is done from **Account → Sign-in methods**. A matching verified provider email marks the account email as verified.
 
 New Google users receive the `user` role. Roles in Neon JWTs do not grant application admin access. External identities are namespaced by the configured Neon service and subject, with database uniqueness constraints. Application account deletion removes its linked-identity and pending link-attempt records; Neon remains the external authentication provider.
 
@@ -45,9 +45,9 @@ The backend is configured from the exact downloaded Google client JSON. Restart 
 & './backend/start.ps1'
 ```
 
-Use `http://localhost:3000/login` and **Continue with Google**. Keep `FRONTEND_URL=http://localhost:3000` and allow that origin in backend CORS. The Google button is enabled from `/api/auth/providers`; `/auth/diagnostics` reports the selected Google configuration without showing secret values. Existing email/password sign-in and the separately configured Apple flow remain available.
+Use `http://localhost:3000/login` and choose **Continue with Google** or **Continue with Facebook**. Keep `FRONTEND_URL=http://localhost:3000` and allow that origin in backend CORS. Provider buttons are enabled from `/api/auth/providers`; `/auth/diagnostics` reports Google and Facebook configuration without showing secret values. Email/password and Apple sign-in are no longer available.
 
-OAuth uses additive application tables: `google_auth_attempts` for the direct flow, `auth_attempts` for the optional Neon flow, and `external_identities` for account links. Startup creates them in the application schema. The managed `neon_auth` schema is not modified by the application.
+OAuth uses additive application tables: `google_auth_attempts` for the direct Google flow, `facebook_auth_attempts` for Facebook, `auth_attempts` for the optional Neon flow, and `external_identities` for account links. Startup creates them in the application schema. The managed `neon_auth` schema is not modified by the application.
 
 ## Current direct-mode verification
 

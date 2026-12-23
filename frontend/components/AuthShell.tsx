@@ -5,7 +5,7 @@ import { Check, Bell, Bookmark, Globe2 } from 'lucide-react';
 import { LogoMark } from './Logo';
 import { AUTH_STRINGS } from '@/lib/auth';
 
-export default function AuthShell({ title, subtitle, children, switchText, switchHref, switchLabel }: { title: string; subtitle: string; children: any; switchText: string; switchHref: string; switchLabel: string }) {
+export default function AuthShell({ title, subtitle, children, switchText, switchHref, switchLabel }: { title: string; subtitle: string; children: any; switchText?: string; switchHref?: string; switchLabel?: string }) {
   const [bn, setBn] = useState(false);
   useEffect(() => { setBn(document.cookie.includes('ti_lang=bn')); }, []);
   const s = AUTH_STRINGS[bn ? 'bn' : 'en'];
@@ -32,7 +32,7 @@ export default function AuthShell({ title, subtitle, children, switchText, switc
           <p className="ui-subtitle mt-3">{subtitle}</p>
           <p className="mt-4 inline-flex items-center gap-2 border border-[var(--rule)] px-2.5 py-1.5 text-[10px] font-semibold uppercase tracking-[0.1em] text-[var(--accent)]">{s.free} · {bn ? 'কোনো কার্ড লাগবে না' : 'No card required'}</p>
           {children}
-          <p className="mt-6 text-center text-sm text-[var(--muted)]">{switchText} <Link href={switchHref} className="font-semibold text-[var(--accent)] hover:underline">{switchLabel}</Link></p>
+          {switchText && switchHref && switchLabel && <p className="mt-6 text-center text-sm text-[var(--muted)]">{switchText} <Link href={switchHref} className="font-semibold text-[var(--accent)] hover:underline">{switchLabel}</Link></p>}
           <p className="mt-3 text-center"><Link href="/" className="text-sm text-[var(--muted)] hover:text-[var(--accent)]">{s.continueFree} →</Link></p>
         </section>
       </div>

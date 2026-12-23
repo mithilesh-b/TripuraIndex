@@ -14,8 +14,8 @@ from bs4 import BeautifulSoup
 import feedparser
 from .identity import canonical_url, fingerprint
 from .catalog import PROFILES
-from ..ai import classify_category, classify_district
-from ..job_categories import notice_type
+from ..utils.ai import classify_category, classify_district
+from ..utils.job_categories import notice_type
 
 JOB_WORDS = re.compile(r"recruit|vacanc|advertisement|notification|tpsc|jrbt|trbt|result|answer.?key|merit|admit|hall.?ticket|call.?letter|walk.?in|job.?fair|নিয়োগ|চাকরি|শূন্যপদ|ফলাফল|প্রবেশপত্র", re.I)
 SKIP_PATH = re.compile(r"/(?:category|tag|author|login|register|privacy|terms|contact|about|search|wp-admin|wp-login)(?:/|\.|$)", re.I)

@@ -76,22 +76,34 @@ def test_district_feed_batches_counts_and_deduplicates_primary_links():
  from app import models as M
  with TestClient(app) as client:
   before={d['id']:d for d in client.get('/api/districts').json()}
+  fixture_id=None
   with SessionLocal() as db:
+   for stale in db.query(M.News).filter_by(slug='district-count-fixture').all():
+    db.query(M.NewsDistrict).filter_by(news_id=stale.id).delete()
+    db.delete(stale)
+   db.commit()
    districts=db.query(M.District).order_by(M.District.id).limit(2).all()
    first,second=[d.id for d in districts]
    news=M.News(slug='district-count-fixture',title='District counting fixture',source_url='https://example.com/count',status='published',district_id=first)
-   db.add(news);db.flush()
+   db.add(news);db.flush();fixture_id=news.id
    db.add_all([M.NewsDistrict(news_id=news.id,district_id=first),M.NewsDistrict(news_id=news.id,district_id=second)])
    db.commit()
   reads=[]
   def count(_,__,statement,*args):
    if statement.lstrip().upper().startswith('SELECT'): reads.append(statement)
   event.listen(engine,'before_cursor_execute',count)
-  try: after={d['id']:d for d in client.get('/api/districts').json()}
-  finally: event.remove(engine,'before_cursor_execute',count)
-  assert after[first]['news_count']==before[first]['news_count']+1
-  assert after[second]['news_count']==before[second]['news_count']+1
-  assert len(reads)==4
+  try:
+   after={d['id']:d for d in client.get('/api/districts').json()}
+   assert after[first]['news_count']==before[first]['news_count']+1
+   assert after[second]['news_count']==before[second]['news_count']+1
+   assert len(reads)==4
+  finally:
+   event.remove(engine,'before_cursor_execute',count)
+   with SessionLocal() as db:
+    db.query(M.NewsDistrict).filter_by(news_id=fixture_id).delete()
+    stale=db.get(M.News,fixture_id)
+    if stale: db.delete(stale)
+    db.commit()
 
 def test_news_collector_stores_metadata_without_publisher_copy(monkeypatch):
  from sqlalchemy import create_engine
@@ -168,32 +180,18 @@ def test_video_features_removed():
 
 def test_oauth_flows_and_sessions(monkeypatch):
  import app.main as main_module
- with TestClient(app) as c:
-  prov=c.get("/api/auth/providers"); assert prov.status_code==200 and prov.json()["email"] is True
-  # Email verification: capture the outgoing mail body to get the raw token
-  sent={}
-  monkeypatch.setattr(main_module,"_send_account_email",lambda db,to,subj,body: sent.update(body=body) or True)
-  r=c.post("/api/auth/register",json={"email":"verify@test.in","password":"strongpass123","name":"Verify Tester"})
-  assert r.status_code==200 and "ti_session" in r.headers.get("set-cookie","")
-  assert r.json()["user"]["email_verified"] is False
-  import re as _re
-  tok=_re.search(r"token=([A-Za-z0-9_\-]+)",sent.get("body","")).group(1)
-  assert c.post("/api/auth/verify-email",json={"token":tok}).status_code==200
-  me=c.get("/api/me")  # cookie-only session (TestClient persists cookies)
-  assert me.status_code==200 and me.json()["user"]["email_verified"] is True
-  # PATCH /api/me + change password + delete account
-  assert c.patch("/api/me",json={"name":"Renamed Tester","lang":"bn","district_slug":"gomati"}).json()["user"]["district_slug"]=="gomati"
-  assert c.post("/api/auth/change-password",json={"current_password":"strongpass123","new_password":"newstrongpass456"}).status_code==200
-  assert c.post("/api/auth/login",json={"email":"verify@test.in","password":"newstrongpass456"}).status_code==200
-  # Google authorization-code callback (isolated unit test: provider HTTP mocked, state/PKCE/nonce flow real)
+ result=c=TestClient(app)
+ with c:
+  prov=c.get("/api/auth/providers"); assert prov.status_code==200
+  providers=prov.json(); assert providers["email"] is False and "google" in providers and "facebook" in providers and "apple" not in providers
+  # Email/password and Apple authentication endpoints are removed.
+  for path in ["/api/auth/register","/api/auth/login","/api/auth/forgot","/api/auth/reset","/api/auth/verify-email","/api/auth/resend-verification","/api/auth/change-password","/api/auth/apple","/api/auth/apple/login","/api/auth/apple/callback"]:
+   assert c.post(path,json={"email":"x@example.com","password":"password123"}).status_code in (404,405), path
+  # Google authorization-code callback (provider HTTP mocked, state/PKCE/nonce flow real)
   monkeypatch.setenv("GOOGLE_CLIENT_ID","test-client.apps.googleusercontent.com"); monkeypatch.setenv("GOOGLE_CLIENT_SECRET","test-secret")
   monkeypatch.setenv('GOOGLE_CALLBACK_URL','http://localhost:3000/api/auth/callback/google')
   monkeypatch.setattr(main_module,"_google_exchange",lambda code,verifier,redir: {"id_token":"unused.fake.token"})
   monkeypatch.setenv('GOOGLE_AUTH_MODE','direct')
-  assert c.post('/api/auth/google/link',json={'password':'wrong'}).status_code==401
-  assert c.post('/api/auth/google/link',json={'password':'newstrongpass456'},headers={'Origin':'https://wrong.example'}).status_code==403
-  assert c.post('/api/auth/google/link',json={'password':'newstrongpass456'}).status_code==200
-  from jose import jwt as _j
   from urllib.parse import urlsplit,parse_qs
   start=c.get("/api/auth/google/login",follow_redirects=False); assert start.status_code==303
   query=parse_qs(urlsplit(start.headers['location']).query);st=query['state'][0];nonce=query['nonce'][0]
@@ -206,22 +204,29 @@ def test_oauth_flows_and_sessions(monkeypatch):
   assert cb.status_code==303 and "/auth/complete" in cb.headers["location"]
   assert c.get("/api/me").json()["user"]["email"]=="googler@test.in"
   completed=c.post('/api/auth/session',json={});assert completed.status_code==200 and completed.json()['token']
-  # Invalid state rejected
   bad=c.get("/api/auth/google/callback?code=fake&state=bogusstate",follow_redirects=False); assert "invalid_state" in bad.headers["location"]
-  # Apple server callback (isolated unit test: exchange + JWKS verification mocked, state real)
-  monkeypatch.setenv("APPLE_CLIENT_ID","in.tripuraindex.web")
-  monkeypatch.setattr(main_module,"_apple_exchange",lambda code,redir: {"id_token":"unused.fake.token"})
-  monkeypatch.setattr(main_module,"_apple_claims",lambda t: {"sub":"a123","email":"appleuser@privaterelay.appleid.com"})
-  astart=c.get("/api/auth/apple/login",follow_redirects=False); assert astart.status_code==307
-  ast=list(main_module._OAUTH_STATES.keys())[-1]
-  _anonce=list(main_module._OAUTH_STATES.values())[0]["nonce"]
-  monkeypatch.setattr(_j,"get_unverified_claims",lambda t: {"nonce":_anonce})
-  acb=c.post("/api/auth/apple/callback",data={"code":"fake","state":ast,"user":'{"name":{"firstName":"Apple","lastName":"Tester"},"email":"appleuser@privaterelay.appleid.com"}'},follow_redirects=False)
-  assert acb.status_code==307 and "/auth/complete" in acb.headers["location"]
-  assert c.get("/api/me").json()["user"]["email"]=="appleuser@privaterelay.appleid.com"
-  # Delete account (social user: no password required)
+  # Facebook Login OAuth flow (Graph API mocked, state/cookie flow real)
+  monkeypatch.setenv("FACEBOOK_CLIENT_ID","fb-app-id"); monkeypatch.setenv("FACEBOOK_CLIENT_SECRET","fb-secret")
+  monkeypatch.setenv("FACEBOOK_CALLBACK_URL","http://localhost:8000/api/auth/facebook/callback")
+  fb_start=c.get("/api/auth/facebook/login",follow_redirects=False); assert fb_start.status_code==303
+  assert fb_start.headers["location"].startswith("https://www.facebook.com/")
+  fb_query=parse_qs(urlsplit(fb_start.headers["location"]).query); fb_state=fb_query["state"][0]
+  assert fb_query["scope"]==["email,public_profile"]
+  monkeypatch.setattr(main_module.facebook_oauth,"exchange_code",lambda code,redir: {"sub":"fb123","email":"facebook@test.in","name":"Facebook Tester","picture":None})
+  fb_bad=TestClient(app)
+  try: fb_missing=fb_bad.get('/api/auth/facebook/callback',params={'code':'fake','state':fb_state},follow_redirects=False)
+  finally: fb_bad.close()
+  assert 'invalid_state' in fb_missing.headers['location']
+  fb_cb=c.get("/api/auth/facebook/callback",params={'code':'fake','state':fb_state},follow_redirects=False)
+  assert fb_cb.status_code==303 and "/auth/complete" in fb_cb.headers["location"]
+  me=c.get("/api/me").json()["user"]
+  assert me["email"]=="facebook@test.in" and me["auth_provider"]=="facebook" and me["facebook_linked"] is True
+  # PATCH /api/me and delete account (no password)
+  assert c.patch('/api/me',json={'name':'Renamed Tester','lang':'bn','district_slug':'gomati'}).json()['user']['district_slug']=='gomati'
   d=c.request("DELETE","/api/auth/account",json={}); assert d.status_code==200
   assert c.get("/api/me").status_code==401
+
+
 def test_ask_conversational():
  # Seed one published vacancy so the jobs template has something to compose (removed afterwards)
  from app.main import SessionLocal
@@ -254,18 +259,29 @@ def test_auth_diagnostics(monkeypatch):
   monkeypatch.setenv("ENVIRONMENT","production")
   assert c.get("/api/auth/diagnostics").status_code==404
 def test_auth_flow():
+ from types import SimpleNamespace
+ from app.auth import token
+ from app.main import SessionLocal
+ from app import models as M
  with TestClient(app) as c:
-  c.post("/api/auth/register",json={"email":"tester@example.com","password":"secret123","name":"Tester"})
-  r=c.post("/api/auth/login",json={"email":"tester@example.com","password":"secret123"})
-  assert r.status_code==200 and r.json()["token"]
-  # Social auth unconfigured -> 503 with setup guidance (never fake success); forgot is enumeration-safe
+  # Email/password auth is removed; only Google and Facebook providers are exposed.
+  for path in ["/api/auth/register","/api/auth/login","/api/auth/forgot","/api/auth/reset","/api/auth/verify-email","/api/auth/change-password"]:
+   assert c.post(path,json={"email":"tester@example.com","password":"secret123"}).status_code in (404,405), path
+  # Unconfigured social providers fail closed with setup guidance, never fake success.
+  c.cookies.clear()
   assert c.post("/api/auth/google",json={"credential":"fake"}).status_code in (401,503)
-  assert c.post("/api/auth/apple",json={"id_token":"fake"}).status_code in (401,503)
-  fr=c.post("/api/auth/forgot",json={"email":"tester@example.com"}); assert fr.status_code==200 and fr.json()["ok"]
-  assert c.post("/api/auth/forgot",json={"email":"nobody@example.com"}).status_code==200
-  assert c.post("/api/auth/reset",json={"token":"bogus","password":"newpassword123"}).status_code==400
   # Admin-only endpoints reject non-admin (403) and anonymous (401)
-  h={"Authorization":"Bearer "+r.json()["token"]}
-  assert c.get("/api/admin/overview",headers=h).status_code==403
-  c.cookies.clear()  # drop ti_session cookie -> truly anonymous
-  assert c.get("/api/admin/overview").status_code==401
+  with SessionLocal() as db:
+   user=M.User(email="role-check@test.in",name="Role Check",auth_provider="google",email_verified=True,role="user",password_hash=None)
+   db.add(user);db.commit();uid=user.id
+  try:
+   h={"Authorization":"Bearer "+token(SimpleNamespace(id=uid,email="role-check@test.in",role="user"))}
+   r=c.get("/api/admin/overview",headers=h)
+   assert r.status_code==403
+   c.cookies.clear()  # drop ti_session cookie -> truly anonymous
+   assert c.get("/api/admin/overview").status_code==401
+  finally:
+   from app.main import SessionLocal as S
+   with S() as db:
+    u=db.get(M.User,uid)
+    if u: db.delete(u); db.commit()

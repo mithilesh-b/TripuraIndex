@@ -1,20 +1,23 @@
 'use client';
 
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ComponentType } from 'react';
 import type { Lang } from '@/lib/i18n';
+import { useApi } from '@/lib/swr';
 import { HomeSectionSkeleton } from './HomeSkeletons';
 
+type ViewComponent = ComponentType<{ items: any[]; lang: Lang }>;
+
 const views = {
-  'job-categories': () => import('./Categories').then(module => module.default),
-  jobs: () => import('./Dashboard').then(module => module.JobsPortal),
-  'job-alerts': () => import('./Dashboard').then(module => module.JobAlerts),
-  deadlines: () => import('./Recruitment').then(module => module.Deadlines),
-  ads: () => import('./Advertising').then(module => module.default),
-  education: () => import('./Resources').then(module => module.Education),
-  schemes: () => import('./Resources').then(module => module.Schemes),
-  districts: () => import('./Districts').then(module => module.default),
-  events: () => import('./Events').then(module => module.default),
-};
+  'job-categories': () => import('./Categories').then(module => module.default as unknown as ViewComponent),
+  jobs: () => import('./Dashboard').then(module => module.JobsPortal as unknown as ViewComponent),
+  'job-alerts': () => import('./Dashboard').then(module => module.JobAlerts as unknown as ViewComponent),
+  deadlines: () => import('./Recruitment').then(module => module.Deadlines as unknown as ViewComponent),
+  ads: () => import('./Advertising').then(module => module.default as unknown as ViewComponent),
+  education: () => import('./Resources').then(module => module.Education as unknown as ViewComponent),
+  schemes: () => import('./Resources').then(module => module.Schemes as unknown as ViewComponent),
+  districts: () => import('./Districts').then(module => module.default as unknown as ViewComponent),
+  events: () => import('./Events').then(module => module.default as unknown as ViewComponent),
+} satisfies Record<string, () => Promise<ViewComponent>>;
 
 type Props = {
   section: keyof typeof views;
@@ -25,78 +28,60 @@ type Props = {
 
 export default function LazySection({ section, lang, label, hideSkeleton = false }: Props) {
   const placeholder = useRef<HTMLDivElement>(null);
-  const [content, setContent] = useState<ReactNode>(null);
-  const [failed, setFailed] = useState(false);
+  const [visible, setVisible] = useState(false);
+  const [View, setView] = useState<ViewComponent | null>(null);
+  const [importFailed, setImportFailed] = useState(false);
+
+  // Fetch only after the section approaches the viewport. SWR then dedupes,
+  // caches, revalidates on focus/reconnect and refreshes every 60 seconds.
+  const feed = useApi<unknown[]>(visible ? `/api/home/${section}` : null, {
+    refreshInterval: 60000,
+    dedupingInterval: 30000,
+    revalidateOnFocus: true,
+  });
 
   useEffect(() => {
     const target = placeholder.current;
-    if (!target || failed) return;
-
-    let disposed = false, loading = false, loaded = false;
-    let controller: AbortController | undefined;
-    let timer: ReturnType<typeof setInterval> | undefined;
-
-    async function load() {
-      if (disposed || loading) return;
-      loading = true;
-      controller = new AbortController();
-      const { signal } = controller;
-      const timeout = setTimeout(() => controller?.abort(), 20000);
-      try {
-        const [View, response] = await Promise.all([
-          views[section](),
-          fetch(`/api/home/${section}`, { signal, cache: 'no-store' }),
-        ]);
-        if (!response.ok) throw new Error('Feed unavailable');
-        const rows = await response.json();
-        if (!Array.isArray(rows)) throw new Error('Invalid feed');
-        if (!signal.aborted && !disposed) { loaded = true; setContent(<View items={rows} lang={lang} />); }
-      } catch {
-        if (!disposed && !loaded) setFailed(true);
-      } finally {
-        clearTimeout(timeout);
-        loading = false;
-      }
-    }
-
-    const refresh = () => { if (document.visibilityState === 'visible') load(); };
-    const begin = () => {
-      load();
-      timer = setInterval(refresh, 60000);
-      window.addEventListener('focus', refresh);
-      document.addEventListener('visibilitychange', refresh);
-    };
-    const cleanup = () => {
-      disposed = true;
-      clearInterval(timer);
-      controller?.abort();
-      window.removeEventListener('focus', refresh);
-      document.removeEventListener('visibilitychange', refresh);
-    };
+    if (!target) return;
     if (!('IntersectionObserver' in window)) {
-      begin();
-      return cleanup;
+      setVisible(true);
+      return;
     }
-
     const observer = new IntersectionObserver(entries => {
       if (entries.some(entry => entry.isIntersecting)) {
         observer.disconnect();
-        begin();
+        setVisible(true);
       }
     }, { rootMargin: '300px 0px' });
     observer.observe(target);
-    return () => {
-      observer.disconnect();
-      cleanup();
-    };
-  }, [section, lang, failed]);
+    return () => observer.disconnect();
+  }, []);
 
-  if (content) return <div ref={placeholder}>{content}</div>;
+  useEffect(() => {
+    if (!visible || View || importFailed) return;
+    let active = true;
+    views[section]()
+      .then(module => { if (active) setView(() => module); })
+      .catch(() => { if (active) setImportFailed(true); });
+    return () => { active = false; };
+  }, [visible, section, View, importFailed]);
+
+  const items = Array.isArray(feed.data) ? feed.data : null;
+  const invalidFeed = feed.data !== undefined && !Array.isArray(feed.data);
+  const failed = importFailed || ((feed.error || invalidFeed) && !items);
+
+  if (items && View) return <div ref={placeholder}><View items={items} lang={lang} /></div>;
   if (failed) {
     return (
-      <div className="flex flex-wrap items-center gap-3 text-sm" role="status">
+      <div ref={placeholder} className="flex flex-wrap items-center gap-3 text-sm" role="status">
         <span>{lang === 'bn' ? `${label} লোড করা যায়নি।` : `Couldn’t load ${label}.`}</span>
-        <button className="font-medium text-[var(--accent)] underline" onClick={() => setFailed(false)}>
+        <button
+          className="font-medium text-[var(--accent)] underline"
+          onClick={() => {
+            if (importFailed) setImportFailed(false);
+            if (feed.error || invalidFeed) void feed.mutate();
+          }}
+        >
           {lang === 'bn' ? 'আবার চেষ্টা করুন' : 'Retry'}
         </button>
       </div>

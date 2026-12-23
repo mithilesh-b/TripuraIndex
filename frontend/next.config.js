@@ -15,6 +15,11 @@ module.exports = {
       { source: '/restaurant/:path*', destination: '/districts', permanent: true },
       { source: '/business/:path*', destination: '/districts', permanent: true },
       { source: '/events', destination: '/tourism#tourism-events', permanent: true },
+      { source: '/register', destination: '/login', permanent: false },
+      { source: '/forgot-password', destination: '/login', permanent: false },
+      { source: '/reset-password', destination: '/login', permanent: false },
+      { source: '/verify-email', destination: '/login', permanent: false },
+      { source: '/auth/apple/callback', destination: '/login', permanent: false },
     ];
   },
 };

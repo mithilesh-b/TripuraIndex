@@ -15,6 +15,8 @@ import Icon from '@/components/Icon';
 import { useRemoteData } from '@/lib/useRemoteData';
 import styles from './calendar.module.css';
 
+const API = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
+
 const KIND: Record<string, { label: string; color: string }> = {
   opening: { label: 'Applications open', color: '#0b6b58' },
   closing: { label: 'Last date', color: '#b7361f' },
@@ -79,19 +81,19 @@ export default function Page() {
   const [org, setOrg] = useState('');
   const [district, setDistrict] = useState('');
   const [qual, setQual] = useState('');
-  const [districts, setDistricts] = useState<any[]>([]);
   const [lang, setLang] = useState('en');
   const bn = lang === 'bn';
   useEffect(() => { if (document.cookie.includes('ti_lang=bn')) setLang('bn'); }, []);
   const monthStr = `${cursor.getFullYear()}-${String(cursor.getMonth() + 1).padStart(2, '0')}`;
-  useEffect(() => { fetch((process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000') + '/api/districts').then(r => r.json()).then(setDistricts).catch(() => {}); }, []);
+  const districtsResource = useRemoteData<any[]>(API + '/api/districts');
+  const districts = Array.isArray(districtsResource.data) ? districtsResource.data : [];
   const qs = new URLSearchParams();
   if (view === 'month') qs.set('month', monthStr);
   if (type) qs.set('type', type);
   if (org) qs.set('org', org);
   if (district) qs.set('district', district);
   if (qual) qs.set('qualification', qual);
-  const feed = useRemoteData<{ events: any[] }>((process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000') + `/api/recruitment-calendar?${qs}`);
+  const feed = useRemoteData<{ events: any[] }>(`${API}/api/recruitment-calendar?${qs}`);
   const events = feed.data?.events || [];
   const byDay = useMemo(() => {
     const m: Record<string, any[]> = {};

@@ -107,24 +107,32 @@ def test_direct_google_expired_attempt_never_exchanges_code(flow):
     assert control['calls']==0
 
 
-def test_direct_google_blocks_email_collision_and_preserves_password_link(flow):
+def test_direct_google_adopts_existing_email_account_and_clears_password(flow):
     client,sessions,service,control,claims,_=flow
     password=hash_pw('existing-password')
     with sessions() as db:
         user=M.User(email=claims['email'].upper(),auth_provider='local',role='admin',password_hash=password)
         db.add(user);db.commit();uid=user.id
         db.add(M.Bookmark(user_id=uid,item_type='jobs',item_id='saved-item'));db.commit()
-    assert client.get('/callback',params={'state':begin(client,control),'code':'valid-code'}).status_code==409
+    response=client.get('/callback',params={'state':begin(client,control),'code':'valid-code'})
+    assert response.status_code==200 and response.json()['id']==uid and response.json()['role']=='admin'
     with sessions() as db:
-        redirect=service.start(db,SimpleNamespace(base_url='http://testserver/'),link_user=db.get(M.User,uid))
+        user=db.get(M.User,uid)
+        assert user.password_hash is None and user.email_verified is True
+        assert db.query(M.Bookmark).one().user_id==uid and db.query(M.User).count()==1
+        identity=db.query(M.ExternalIdentity).one()
+        assert identity.user_id==uid and identity.provider=='google' and identity.subject==claims['sub']
+    # A second provider can also be linked to the same account via verified email.
+    with sessions() as db:
+        service.legacy_user=lambda db, subject: None
+        redirect=service.start(db,SimpleNamespace(base_url='http://testserver/'),'/account',db.get(M.User,uid))
     query=parse_qs(urlsplit(redirect.headers['location']).query);control['nonce']=query['nonce'][0]
     cookie=redirect.headers['set-cookie'].split(';')[0].split('=',1)[1]
     client.cookies.set('ti_google_state',cookie,path='/')
-    response=client.get('/callback',params={'state':query['state'][0],'code':'valid-code'})
-    assert response.status_code==200 and response.json()['id']==uid and response.json()['role']=='admin'
+    linked=client.get('/callback',params={'state':query['state'][0],'code':'valid-code'})
+    assert linked.status_code==200 and linked.json()['id']==uid
     with sessions() as db:
-        assert db.get(M.User,uid).password_hash==password
-        assert db.query(M.Bookmark).one().user_id==uid and db.query(M.User).count()==1
+        assert db.query(M.User).count()==1 and db.query(M.ExternalIdentity).count()==1
 
 
 def test_direct_google_adopts_only_matching_legacy_subject(flow):

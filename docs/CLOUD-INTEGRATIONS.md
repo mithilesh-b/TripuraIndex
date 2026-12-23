@@ -28,7 +28,7 @@ The first migration copied **7,478 rows across 37 tables**, including **468 inge
 The reusable command, run from `backend/`, is:
 
 ```powershell
-& '../.venv/Scripts/python.exe' -m app.migrate_database
+& '../.venv/Scripts/python.exe' -m app.utils.migrate_database
 ```
 
 It is for an initial SQLite-to-PostgreSQL transfer with writers stopped. It skips identical primary keys, verifies table counts, repairs only invalid nullable relationships with an audit trail, and aborts on conflicting existing rows or missing required parents. It does not overwrite the running Neon database to force synchronization. Once Neon has received new collection updates, do not use an old SQLite snapshot as an incremental replication source.

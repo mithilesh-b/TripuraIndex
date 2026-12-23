@@ -1,7 +1,8 @@
 'use client';
 
-import {useEffect,useState,type KeyboardEvent} from 'react';
+import {useState,type KeyboardEvent} from 'react';
 import Link from 'next/link';
+import useSWR from 'swr';
 import ArrowRight01Icon from '@hugeicons/core-free-icons/ArrowRight01Icon';
 import BriefcaseBusinessIcon from '@hugeicons/core-free-icons/BriefcaseBusinessIcon';
 import Calendar03Icon from '@hugeicons/core-free-icons/Calendar03Icon';
@@ -11,6 +12,7 @@ import LandmarkIcon from '@hugeicons/core-free-icons/LandmarkIcon';
 import LaptopIcon from '@hugeicons/core-free-icons/LaptopIcon';
 import UserMultipleIcon from '@hugeicons/core-free-icons/UserMultipleIcon';
 import {fmtDate} from '@/lib/api';
+import {ApiError,apiFetcher} from '@/lib/swr';
 import {useRemoteData} from '@/lib/useRemoteData';
 import Icon from '@/components/Icon';
 import {titleFor,type Item,type SectionProps} from './shared';
@@ -23,27 +25,22 @@ const tabs=[['all','All jobs','সব চাকরি'],['tripura-government','T
 export function JobsPortal({items,lang}:SectionProps<Job>){
   const [selected,setSelected]=useState<string>('all');
   const [district,setDistrict]=useState('');
-  const [retry,setRetry]=useState(0);
-  const [remote,setRemote]=useState<{key:string;items:Job[];error:string}>({key:'',items:[],error:''});
   const bn=lang==='bn';
   const directory=useRemoteData<District[]>('/api/home/districts');
   const districts=Array.isArray(directory.data)?directory.data:[];
-  const selectionKey=`${selected}:${district}:${retry}`;
-  useEffect(()=>{
-    if(selected==='all'||(selected==='district'&&!district)) return;
-    const controller=new AbortController();let active=true;
-    const query=new URLSearchParams();
-    if(selected==='district'){if(district)query.set('district',district)}else query.set('category',selected);
-    // Keep the current results visible while refreshing the same filter.
-    const timeout=setTimeout(()=>{if(active){active=false;controller.abort();setRemote({key:selectionKey,items:[],error:'The request took too long. Please try again.'})}},20000);
-    fetch(`/api/home/jobs?${query}`,{signal:controller.signal,cache:'no-store'}).then(response=>{if(!response.ok)throw new Error('Could not load notices. Please try again.');return response.json()}).then(rows=>{if(!Array.isArray(rows))throw new Error('Could not load notices.');if(active)setRemote({key:selectionKey,items:rows,error:''})}).catch(error=>{if(active)setRemote({key:selectionKey,items:[],error:error.message})}).finally(()=>clearTimeout(timeout));
-    return()=>{active=false;clearTimeout(timeout);controller.abort()};
-  },[selected,district,selectionKey]);
   const showAll=selected==='all'||(selected==='district'&&!district);
-  const loading=!showAll&&remote.key!==selectionKey;
-  const error=loading||showAll?'':remote.error;
-  const visible=showAll?items:remote.key===selectionKey?remote.items:[];
+  const requestQuery=selected==='district'?`district=${encodeURIComponent(district)}`:`category=${encodeURIComponent(selected)}`;
+  // SWR caches each filter key, dedupes repeat requests and retries failures.
+  const remote=useSWR<Job[]>(showAll?null:`/api/home/jobs?${requestQuery}`,async url=>{
+    const rows=await apiFetcher<unknown>(url);
+    if(!Array.isArray(rows))throw new ApiError('Could not load notices.');
+    return rows as Job[];
+  },{keepPreviousData:false});
+  const loading=!showAll&&remote.isLoading;
+  const error=loading||showAll||!remote.error||remote.data?'':(remote.error.message==='The request took too long. Please try again.'?remote.error.message:'Could not load notices. Please try again.');
+  const visible=showAll?items:(Array.isArray(remote.data)?remote.data:[]);
   const query=showAll?'':selected==='district'?`?district=${encodeURIComponent(district)}`:selected==='updates'?'?category=results':`?category=${selected}`;
+  function retry(){void remote.mutate();}
   function moveTab(event:KeyboardEvent<HTMLButtonElement>,index:number){
     const next=event.key==='ArrowRight'?(index+1)%tabs.length:event.key==='ArrowLeft'?(index+tabs.length-1)%tabs.length:event.key==='Home'?0:event.key==='End'?tabs.length-1:-1;
     if(next<0)return;event.preventDefault();setSelected(tabs[next][0]);event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('button')[next]?.focus();
@@ -63,7 +60,7 @@ export function JobsPortal({items,lang}:SectionProps<Job>){
     </div>}
     <div role="tabpanel" id="home-jobs-panel" aria-labelledby={`home-tab-${selected}`} aria-busy={loading}>
       {loading&&<p role="status" className={styles.empty}>{bn?'বিজ্ঞপ্তি লোড হচ্ছে…':'Loading notices…'}</p>}
-      {error&&<div role="alert" className={styles.empty}>{bn?'বিজ্ঞপ্তি লোড করা যায়নি।':error} <button type="button" onClick={()=>setRetry(value=>value+1)} className="underline">{bn?'আবার চেষ্টা করুন':'Retry'}</button></div>}
+      {error&&<div role="alert" className={styles.empty}>{bn?'বিজ্ঞপ্তি লোড করা যায়নি।':error} <button type="button" onClick={retry} className="underline">{bn?'আবার চেষ্টা করুন':'Retry'}</button></div>}
       <div className={styles.jobCards}>{visible.slice(0,4).map(job=>{
         const JobIcon=job.categories?.includes('teaching')?GraduationCapIcon:job.job_type==='private'?LaptopIcon:job.categories?.includes('tripura-government')?LandmarkIcon:BriefcaseBusinessIcon;
         const update=['result','admit-card'].includes(job.notice_type||'');

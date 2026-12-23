@@ -50,16 +50,25 @@ Docker: `docker compose up --build`.
 The eleven requested news/recruitment domains are registered for incremental public collection every two hours. Publisher news is metadata only; official notices and PDFs supply recruitment facts. The database queue retains retries, source validators, duplicate identities, observations and change history. Neon PostgreSQL is now the configured primary database. Redis caches public category counts. QStash can orchestrate signed cloud jobs after its public backend URL is configured; Inngest remains an alternative. The local scheduler continues while cloud callbacks are unconfigured. TinyFish is an optional source adapter; current provider extraction access returns 403. See [cloud setup and verification](docs/CLOUD-INTEGRATIONS.md) and [ingestion behavior](docs/INGESTION.md).
 
 ## Env (see `.env.example` — never commit secrets)
-`DATABASE_URL` (SQLite dev / Supabase Postgres prod), `JWT_SECRET`, `ADMIN_EMAIL/PASSWORD`, `AI_API_KEY/AI_BASE_URL/AI_MODEL` (optional), `ENABLE_SCHEDULER`, `NEXT_PUBLIC_API_URL/API_INTERNAL_URL/NEXT_PUBLIC_SITE_URL`, analytics/Search-Console tokens (optional).
+`DATABASE_URL` (SQLite dev / Supabase Postgres prod), `JWT_SECRET`, `ADMIN_EMAIL`, `GOOGLE_CLIENT_ID/SECRET/CALLBACK_URL`, `FACEBOOK_CLIENT_ID/SECRET/CALLBACK_URL`, `AI_API_KEY/AI_BASE_URL/AI_MODEL` (optional), `ENABLE_SCHEDULER`, `NEXT_PUBLIC_API_URL/API_INTERNAL_URL/NEXT_PUBLIC_SITE_URL`, analytics/Search-Console tokens (optional).
+
+## Backend layout
+`backend/app/` uses layers so routes stay thin and business logic is easy to find:
+- `routes/` — FastAPI routers, request/query parsing and dependency wiring only.
+- `controllers/` — business logic for public content, Ask, auth, accounts and admin operations.
+- `models/` — SQLAlchemy models grouped by domain (`accounts`, `jobs`, `news`, `locations`, `ads`, `content`, `ai`, `sources`).
+- `utils/` — integrations and shared helpers (OAuth, AI, collectors, cache, seed data, middleware, diagnostics, migration).
+- `ingestion/` — durable collection engine, adapters, workflows and ingestion API.
+- `database.py` — engine/session factory and schema maintenance. `main.py` only assembles the app, lifespan and compatibility exports; `app.main:app` remains the ASGI entrypoint.
 
 ## Tests
 `cd backend && pytest tests -q` · `cd frontend && npm run build && npm test`. Frontend tests use an isolated, delayed local API to check streamed skeletons and initial loading states; build before running them. Live-verified in v2 upgrade: boundaries (8), district dashboard, calendar (T-TET 2026 closing 2027-01-05), og:image backfill (40/40 publisher articles), Ask EN/BN (jobs/news/district/no-data), restaurant removal (404 + redirects).
 
-## Authentication (email + Google + Apple)
-Email/password is built in. Social sign-in activates automatically once client IDs are set — buttons show a "not configured" state until then (never fakes success):
-- **Google (free):** Google Cloud Console → APIs & Services → Credentials → OAuth 2.0 Web client → add authorised origins `https://tripuraindex.in`, `http://localhost:3000` → set `GOOGLE_CLIENT_ID` + `NEXT_PUBLIC_GOOGLE_CLIENT_ID` (same value) on backend & frontend, rebuild frontend. Backend verifies ID tokens via Google tokeninfo (audience-checked).
-- **Apple (paid):** Apple Developer Program ($99/yr) → Services ID (e.g. `in.tripuraindex.web`) with return URL `https://tripuraindex.in/auth/apple/callback` + domain verification → set `APPLE_CLIENT_ID` + `NEXT_PUBLIC_APPLE_CLIENT_ID` (same value), rebuild. Backend verifies tokens against Apple's JWKS.
-- **Password reset:** `/forgot-password` → `/reset-password` (1-hour hashed tokens). Set `SMTP_HOST/PORT/USER/PASSWORD/FROM` to actually email links; without SMTP the endpoint still responds generically (no account enumeration).
+## Authentication (Google + Facebook only)
+The site is OAuth-only — there is no email/password registration, login, password reset, email verification or Apple sign-in. Both providers activate once backend credentials are set; buttons show a setup-required state until then (never fakes success):
+- **Google:** Google Cloud Console → APIs & Services → Credentials → OAuth 2.0 Web client → add authorised origins `https://tripuraindex.in`, `http://localhost:3000` and redirect URI `http://localhost:3000/api/auth/callback/google` → set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_AUTH_MODE=direct` and `GOOGLE_CALLBACK_URL` in `backend/.env`, then restart the backend.
+- **Facebook:** developers.facebook.com → create an app with Facebook Login → add the Valid OAuth Redirect URI `http://localhost:8000/api/auth/facebook/callback` (production: `https://api.tripuraindex.in/api/auth/facebook/callback`) → set `FACEBOOK_CLIENT_ID`, `FACEBOOK_CLIENT_SECRET` and `FACEBOOK_CALLBACK_URL` in `backend/.env`, then restart. Requested scopes are `email,public_profile`.
+- **Account linking:** signed-in users can link the other provider from `/account` without a password. Existing accounts matched by verified provider email keep their user ID, bookmarks and role, and any legacy password hash is cleared. Admin access is granted by matching `ADMIN_EMAIL` to the signed-in Google/Facebook email.
 All accounts are **free**; browsing/news/jobs/calendar/districts never require sign-in.
 
 ## Deployment

@@ -4,11 +4,10 @@ Last verified during the production-readiness upgrade (local dev instance). "Wor
 
 | Integration | Status | Details / quota / terms |
 |---|---|---|
-| Google Sign-In | **Owner's Google OAuth client configured** | Direct Google flow uses the exact downloaded client credentials and its registered localhost callback. Durable one-use state, browser binding, PKCE, signed ID-token verification and password-confirmed linking protect app sessions. Neon-hosted mode remains optional; see [Google setup](GOOGLE-AUTH.md). |
-| Sign in with Apple (server flow) | **Implemented — awaiting owner credentials (paid)** | `GET /api/auth/apple/login` → Apple (form_post) → `POST /api/auth/apple/callback`; client secret minted ES256 from `APPLE_TEAM_ID/KEY_ID/PRIVATE_KEY`; ID token verified vs Apple JWKS; relay emails supported. JS popup endpoint retained. Needs Apple Developer Program + Services ID. |
-| Email/password auth | **Working** | Register/login/logout, PBKDF2-600k (+legacy verify), lockout after 5 fails (15 min), login rate-limit, HttpOnly `ti_session` cookie (Secure in prod) + Bearer fallback. |
-| Email verification | **Implemented — delivery needs SMTP** | 24h hashed tokens, `/verify-email`; sending requires `SMTP_*`. `EMAIL_VERIFICATION_REQUIRED=true` to enforce. |
-| Password reset | **Implemented — delivery needs SMTP** | 1h hashed tokens, enumeration-safe forgot endpoint. |
+| Google Sign-In | **Configured when credentials are present** | Direct Google OAuth authorization-code flow: durable one-use state, browser binding, PKCE, signed ID-token verification and HttpOnly session. Neon-hosted mode remains optional; see [Google setup](GOOGLE-AUTH.md). |
+| Facebook Login | **Implemented — awaiting owner credentials** | `GET /api/auth/facebook/login` → Facebook OAuth → `GET /api/auth/facebook/callback`; backend-only app secret, one-use browser-bound state, Graph API profile/email exchange, scopes `email,public_profile`. Needs `FACEBOOK_CLIENT_ID/SECRET`. |
+| Email/password auth | **Removed** | No registration, login, password reset, email verification or Apple sign-in. The site accepts Google and Facebook OAuth only; `/api/auth/providers` reports `email: false`. |
+| Account linking | **Working** | Signed-in users can link Google and Facebook from `/account` without a password. Verified provider email adopts an existing account and clears any legacy password hash. |
 | Requested news/recruitment sources | **Registered, two-hour polling** | Durable queue, HTTP validators, document rechecks, duplicate identities and semantic revisions. Inngest optional until keys are supplied. [Ingestion setup](INGESTION.md). |
 | News publishers (nenow.in, sentinelassam.com) | **Disabled by default** | Requires a rights and terms review before enabling. Automatic collection does not reuse publisher descriptions or images. |
 | Recruitment PDFs | **Working** | PyMuPDF extraction + evidence excerpts; Tesseract OCR available in Docker image for scans (fields never invented when unreadable). |

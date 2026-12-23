@@ -1,11 +1,47 @@
-const API=process.env.NEXT_PUBLIC_API_URL||'http://localhost:8000';
-export function getToken():string|null{ try{ return localStorage.getItem('ti_token')||sessionStorage.getItem('ti_token') }catch{ return null } }
-export function saveToken(t:string,remember=true){ try{ if(remember){localStorage.setItem('ti_token',t); sessionStorage.removeItem('ti_token')} else {sessionStorage.setItem('ti_token',t); localStorage.removeItem('ti_token')} }catch{} }
-export function clearToken(){ try{localStorage.removeItem('ti_token'); sessionStorage.removeItem('ti_token')}catch{} }
-export function safeNext():string{ try{ const n=new URLSearchParams(location.search).get('next'); return n&&n.startsWith('/')&&!n.startsWith('//')?n:'/account' }catch{ return '/account' } }
-export async function postAuth(path:string,body:any){ const r=await fetch(API+path,{method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}); const j=await r.json().catch(()=>({})); if(!r.ok) throw new Error(j.detail||'Something went wrong. Please try again.'); return j; }
-export const AUTH_STRINGS={
- en:{welcomeBack:'Welcome back',welcomeSub:'Sign in to save jobs, set deadline reminders and pick up where you left off.',createTitle:'Create your free account',createSub:'Everything on Tripura Index is free — news, jobs, recruitment calendar and district dashboards. No paywall, ever.',name:'Full name',email:'Email address',password:'Password',confirm:'Confirm password',show:'Show',hide:'Hide',login:'Sign in',register:'Create free account',orContinue:'or continue with',google:'Continue with Google',apple:'Continue with Apple',noAccount:'New to Tripura Index?',haveAccount:'Already have an account?',forgot:'Forgot password?',remember:'Keep me signed in',terms:'I agree to the Terms and understand my data is used only for my account (bookmarks, alerts, preferences).',free:'100% free account',freeNote:'Browsing never requires an account. Sign-up unlocks saved items, deadline reminders, district preferences and advertiser tools — all free.',benefits:['Free forever — news, jobs & calendar with no paywall','Saved jobs, articles & deadline reminders','Your districts, language & preferences','Place advertisements & manage promotions'],weak:'Weak',fair:'Fair',good:'Good',strong:'Strong',notConfigured:'Social sign-in activates here once the site owner adds the free Google Client ID / Apple Services ID (see README).',continueFree:'Continue browsing — it\'s free',resetTitle:'Reset password',resetSub:'Enter your account email and we\'ll send a secure reset link (valid 1 hour).',sendReset:'Send reset link',backLogin:'Back to sign in',newPw:'New password',resetDone:'Password updated. You can now sign in.'},
- bn:{welcomeBack:'আবার স্বাগতম',welcomeSub:'সাইন ইন করে চাকরি সংরক্ষণ করুন, ডেডলাইন রিমাইন্ডার সেট করুন।',createTitle:'ফ্রি অ্যাকাউন্ট খুলুন',createSub:'Tripura Index-এর সবকিছু ফ্রি — খবর, চাকরি, নিয়োগ ক্যালেন্ডার ও জেলা ড্যাশবোর্ড। কোনো পেওয়াল নেই।',name:'পূর্ণ নাম',email:'ইমেইল ঠিকানা',password:'পাসওয়ার্ড',confirm:'পাসওয়ার্ড নিশ্চিত করুন',show:'দেখুন',hide:'লুকান',login:'সাইন ইন',register:'ফ্রি অ্যাকাউন্ট খুলুন',orContinue:'অথবা এর মাধ্যমে চালিয়ে যান',google:'Google দিয়ে চালিয়ে যান',apple:'Apple দিয়ে চালিয়ে যান',noAccount:'Tripura Index-এ নতুন?',haveAccount:'ইতিমধ্যে অ্যাকাউন্ট আছে?',forgot:'পাসওয়ার্ড ভুলে গেছেন?',remember:'আমাকে সাইন ইন রাখুন',terms:'আমি শর্তাবলীতে সম্মত আছি এবং বুঝি আমার তথ্য শুধু অ্যাকাউন্টের কাজে ব্যবহৃত হবে।',free:'১০০% ফ্রি অ্যাকাউন্ট',freeNote:'ব্রাউজ করতে অ্যাকাউন্ট লাগে না। অ্যাকাউন্ট ফ্রি — সংরক্ষণ, রিমাইন্ডার, জেলা পছন্দ ও বিজ্ঞাপন টুলস আনলক করে।',benefits:['চিরদিন ফ্রি — পেওয়াল ছাড়া খবর, চাকরি ও ক্যালেন্ডার','সংরক্ষিত চাকরি, নিবন্ধ ও ডেডলাইন রিমাইন্ডার','আপনার জেলা, ভাষা ও পছন্দ','বিজ্ঞাপন দিন ও প্রচার পরিচালনা করুন'],weak:'দুর্বল',fair:'মাঝারি',good:'ভালো',strong:'শক্তিশালী',notConfigured:'সাইট মালিক ফ্রি Google Client ID / Apple Services ID যোগ করলেই সোশ্যাল সাইন-ইন চালু হবে (README দেখুন)।',continueFree:'ব্রাউজ করা চালিয়ে যান — সম্পূর্ণ ফ্রি',resetTitle:'পাসওয়ার্ড রিসেট',resetSub:'আপনার অ্যাকাউন্ট ইমেইল দিন, নিরাপদ রিসেট লিংক পাঠানো হবে (১ ঘণ্টা বৈধ)।',sendReset:'রিসেট লিংক পাঠান',backLogin:'সাইন ইনে ফিরুন',newPw:'নতুন পাসওয়ার্ড',resetDone:'পাসওয়ার্ড আপডেট হয়েছে। এখন সাইন ইন করুন।'}
+const API = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
+export function getToken(): string | null { try { return localStorage.getItem('ti_token') || sessionStorage.getItem('ti_token'); } catch { return null; } }
+export function saveToken(t: string, remember = true) { try { if (remember) { localStorage.setItem('ti_token', t); sessionStorage.removeItem('ti_token'); } else { sessionStorage.setItem('ti_token', t); localStorage.removeItem('ti_token'); } } catch {} }
+export function clearToken() { try { localStorage.removeItem('ti_token'); sessionStorage.removeItem('ti_token'); } catch {} }
+export function safeNext(): string { try { const n = new URLSearchParams(location.search).get('next'); return n && n.startsWith('/') && !n.startsWith('//') ? n : '/account'; } catch { return '/account'; } }
+export async function postAuth(path: string, body: any) { const r = await fetch(API + path, { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.detail || 'Something went wrong. Please try again.'); return j; }
+export const AUTH_STRINGS = {
+  en: {
+    welcomeBack: 'Sign in to Tripura Index',
+    welcomeSub: 'Use Google or Facebook to save jobs, set deadline reminders and manage your account.',
+    createTitle: 'Create your free account',
+    createSub: 'Continue with Google or Facebook. News, jobs, recruitment calendar and district dashboards stay free.',
+    orContinue: 'Continue with',
+    google: 'Continue with Google',
+    facebook: 'Continue with Facebook',
+    noAccount: 'New to Tripura Index?',
+    haveAccount: 'Already have an account?',
+    login: 'Sign in',
+    register: 'Create free account',
+    terms: 'By continuing you agree to the Terms and understand your data is used only for your account (bookmarks, alerts, preferences).',
+    free: '100% free account',
+    freeNote: 'Sign in with Google or Facebook to unlock saved items, deadline reminders, district preferences and advertiser tools — all free.',
+    benefits: ['Free forever — news, jobs & calendar with no paywall', 'Saved jobs, articles & deadline reminders', 'Your districts, language & preferences', 'Place advertisements & manage promotions'],
+    notConfigured: 'Google and Facebook sign-in activate here once the site owner adds the provider credentials.',
+    continueFree: 'Continue browsing — it\'s free',
+  },
+  bn: {
+    welcomeBack: 'Tripura Index-এ সাইন ইন করুন',
+    welcomeSub: 'Google বা Facebook দিয়ে সাইন ইন করে চাকরি সংরক্ষণ করুন, সময়সীমার রিমাইন্ডার সেট করুন ও অ্যাকাউন্ট পরিচালনা করুন।',
+    createTitle: 'আপনার বিনামূল্যের অ্যাকাউন্ট খুলুন',
+    createSub: 'Google বা Facebook দিয়ে এগিয়ে যান। সংবাদ, চাকরি, নিয়োগ ক্যালেন্ডার ও জেলা ড্যাশবোর্ড সবসময় বিনামূল্যে।',
+    orContinue: 'চালিয়ে যান',
+    google: 'Google দিয়ে চালিয়ে যান',
+    facebook: 'Facebook দিয়ে চালিয়ে যান',
+    noAccount: 'Tripura Index-এ নতুন?',
+    haveAccount: 'ইতিমধ্যে অ্যাকাউন্ট আছে?',
+    login: 'সাইন ইন',
+    register: 'বিনামূল্যের অ্যাকাউন্ট খুলুন',
+    terms: 'এগিয়ে যাওয়ার মাধ্যমে আপনি শর্তাবলিতে সম্মত হচ্ছেন এবং আপনার তথ্য কেবল আপনার অ্যাকাউন্টের (বুকমার্ক, অ্যালার্ট, পছন্দ) জন্য ব্যবহৃত হবে।',
+    free: '১০০% বিনামূল্যের অ্যাকাউন্ট',
+    freeNote: 'Google বা Facebook দিয়ে সাইন ইন করুন — সংরক্ষিত আইটেম, সময়সীমার রিমাইন্ডার, জেলার পছন্দ ও বিজ্ঞাপন টুল সব বিনামূল্যে।',
+    benefits: ['সর্বদা বিনামূল্যে — সংবাদ, চাকরি ও ক্যালেন্ডার, কোনো পেওয়াল নেই', 'সংরক্ষিত চাকরি, নিবন্ধ ও সময়সীমার রিমাইন্ডার', 'আপনার জেলা, ভাষা ও পছন্দ', 'বিজ্ঞাপন দিন ও প্রোমোশন পরিচালনা করুন'],
+    notConfigured: 'সাইটের মালিক Google ও Facebook-এর শংসাপত্র যোগ করলে এখানে সাইন-ইন সক্রিয় হবে।',
+    continueFree: 'ব্রাউজ করতে থাকুন — এটি বিনামূল্যে',
+  },
 };
-export type AuthLang='en'|'bn';
+export type AuthLang = 'en' | 'bn';

@@ -122,24 +122,40 @@ def test_neon_rejects_wrong_signing_key_and_disallowed_algorithm(flow):
     with pytest.raises(HTTPException): service.verify(jwt.encode(claims,'a'*64,algorithm='HS256',headers={'kid':'neon-key'}))
 
 
-def test_existing_local_admin_is_not_linked_by_email_without_password(flow):
+def test_existing_local_admin_is_adopted_by_verified_google_email(flow):
     client,sessions,_,state,claims,_=flow
     password=hash_pw('correct-password')
     with sessions() as db:
         user=M.User(email=claims['email'].upper(),role='admin',auth_provider='local',password_hash=password)
         db.add(user);db.commit();user_id=user.id;auth={'Authorization':'Bearer '+token(user)}
         db.add(M.Bookmark(user_id=user_id,item_type='jobs',item_id='saved-job'));db.commit()
-    assert client.post('/api/auth/neon/exchange',json=begin(client,state)).status_code==409
-    assert client.post('/api/auth/neon/link',json={'password':'wrong'},headers=auth).status_code==401
-    assert client.post('/api/auth/neon/link',json={'password':'correct-password'},headers=auth).status_code==200
-    nonce=parse_qs(urlsplit(state['starts'][-1]['callbackURL']).query)['state'][0]
-    response=client.post('/api/auth/neon/exchange',json={'state':nonce,'verifier':'verified-once'})
-    assert response.status_code==200 and response.json()['user']=={'id':user_id,'role':'admin','email':claims['email'].upper()}
+    response=client.post('/api/auth/neon/exchange',json=begin(client,state))
+    assert response.status_code==200 and response.json()['user']['id']==user_id and response.json()['user']['role']=='admin'
     with sessions() as db:
+        user=db.get(M.User,user_id)
         assert db.query(M.User).count()==1 and db.query(M.Bookmark).one().user_id==user_id
-        assert db.get(M.User,user_id).password_hash==password
-        assert db.get(M.User,user_id).email_verified is True
-        assert verify_pw('correct-password',db.get(M.User,user_id).password_hash)
+        assert user.password_hash is None and user.email_verified is True
+        assert db.query(M.ExternalIdentity).one().provider=='neon_google'
+
+
+def test_neon_link_requires_no_password_for_oauth_only_accounts(flow):
+    client,sessions,_,state,claims,_=flow
+    with sessions() as db:
+        user=M.User(email='link-me@example.com',role='user',auth_provider='google',provider_id='google:old')
+        db.add(user);db.commit();user_id=user.id;auth={'Authorization':'Bearer '+token(user)}
+    state['starts'].clear()
+    assert client.post('/api/auth/neon/link',json={},headers={**auth,'Origin':'https://evil.example'}).status_code==403
+    accepted=client.post('/api/auth/neon/link',json={},headers=auth)
+    assert accepted.status_code==200 and accepted.json()['url']
+    nonce=parse_qs(urlsplit(state['starts'][-1]['callbackURL']).query)['state'][0]
+    # The Neon identity is linked to the same account.
+    with sessions() as db:
+        claims['email']='link-me@example.com'
+    # Use a fresh identity email to ensure link path commits against this user.
+    response=client.post('/api/auth/neon/exchange',json={'state':nonce,'verifier':'verified-once'})
+    assert response.status_code==200 and response.json()['user']['id']==user_id
+    with sessions() as db:
+        assert db.query(M.ExternalIdentity).filter_by(user_id=user_id,provider='neon_google').count()==1
 
 
 def test_neon_rejects_expired_attempt_before_calling_session_service(flow):
