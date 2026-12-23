@@ -31,14 +31,14 @@ type NewsItem = {
   published_at?: string;
 };
 
-function NewsGridCard({ story, lang, featured = false }: { story: NewsItem; lang: Lang; featured?: boolean }) {
+function NewsGridCard({ story, lang, priority = false }: { story: NewsItem; lang: Lang; priority?: boolean }) {
   const bn = lang === 'bn';
   const title = bn && story.title_bn ? story.title_bn : story.title;
   const summary = bn && story.summary_bn ? story.summary_bn : story.summary;
   const category = (story.category || 'local-events').replaceAll('-', ' ');
   return (
-    <article className={`${styles.card} ${featured ? styles.featured : ''}`.trim()}>
-      <NewsPhoto story={story} lang={lang} priority={featured} />
+    <article className={styles.card}>
+      <NewsPhoto story={story} lang={lang} priority={priority} />
       <Link href={`/news/${story.slug}`} className={styles.cardLink}>
         <div className={styles.cardBody}>
           <p className={styles.cardKicker}>
@@ -57,17 +57,45 @@ function NewsGridCard({ story, lang, featured = false }: { story: NewsItem; lang
   );
 }
 
+const PAGE_SIZE = 12;
+
+function pageItems(current: number, total: number): Array<number | 'ellipsis'> {
+  if (total <= 7) return Array.from({ length: total }, (_, index) => index + 1);
+  const pages: Array<number | 'ellipsis'> = [1];
+  const start = Math.max(2, current - 1);
+  const end = Math.min(total - 1, current + 1);
+  if (start > 2) pages.push('ellipsis');
+  for (let n = start; n <= end; n += 1) pages.push(n);
+  if (end < total - 1) pages.push('ellipsis');
+  pages.push(total);
+  return pages;
+}
+
 export default async function Page({ searchParams = {} }: { searchParams?: SearchParams }) {
   const lang = cookies().get('ti_lang')?.value === 'bn' ? 'bn' : 'en';
   const bn = lang === 'bn';
-  const q = new URLSearchParams();
+  const rawPage = Array.isArray(searchParams.page) ? searchParams.page[0] : searchParams.page;
+  const parsedPage = Number.parseInt(rawPage || '1', 10);
+  const page = Number.isFinite(parsedPage) && parsedPage > 0 ? parsedPage : 1;
+  const filters = new URLSearchParams();
   for (const key of ['category', 'district', 'q']) {
     const value = searchParams[key];
-    if (typeof value === 'string' && value) q.set(key, value);
+    if (typeof value === 'string' && value) filters.set(key, value);
   }
-  const data = await api(`/api/news?limit=60&${q}`);
+  const apiQuery = new URLSearchParams(filters);
+  apiQuery.set('skip', String((page - 1) * PAGE_SIZE));
+  apiQuery.set('limit', String(PAGE_SIZE));
+  const data = await api(`/api/news?${apiQuery}`);
   const items = (data?.items || []) as NewsItem[];
-  const active = q.get('category');
+  const total = typeof data?.total === 'number' ? data.total : items.length;
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const pageHref = (target: number) => {
+    const params = new URLSearchParams(filters);
+    if (target > 1) params.set('page', String(target));
+    const query = params.toString();
+    return query ? `/news?${query}` : '/news';
+  };
+  const active = filters.get('category');
   return (
     <div lang={lang} className={styles.shell}>
       <div className={`container-x ${styles.page}`}>
@@ -88,7 +116,7 @@ export default async function Page({ searchParams = {} }: { searchParams?: Searc
                 <Icon icon={Search01Icon} size={16} />
                 <input
                   name="q"
-                  defaultValue={q.get('q') || ''}
+                  defaultValue={filters.get('q') || ''}
                   placeholder={bn ? 'খবর খুঁজুন…' : 'Search news…'}
                   aria-label={bn ? 'খবর খুঁজুন' : 'Search news'}
                 />
@@ -116,16 +144,49 @@ export default async function Page({ searchParams = {} }: { searchParams?: Searc
           {!data ? (
             <div role="alert" className={styles.error}>
               <p>{bn ? 'খবর লোড করা যায়নি। আবার চেষ্টা করুন।' : 'Could not load news. Please try again.'}</p>
-              <Link href={`/news?${q}`}>
+              <Link href={pageHref(page)}>
                 {bn ? 'আবার চেষ্টা করুন' : 'Retry'}<Icon icon={ArrowRight01Icon} size={13} />
               </Link>
             </div>
           ) : items.length ? (
-            <div className={styles.grid}>
-              {items.map((story, index) => (
-                <NewsGridCard key={story.id} story={story} lang={lang} featured={index === 0 && items.length > 1} />
-              ))}
-            </div>
+            <>
+              <div className={styles.grid}>
+                {items.map((story, index) => (
+                  <NewsGridCard key={story.id} story={story} lang={lang} priority={index === 0 && page === 1} />
+                ))}
+              </div>
+              {totalPages > 1 && (
+                <nav className={styles.pagination} aria-label={bn ? 'পৃষ্ঠা নেভিগেশন' : 'Pagination'}>
+                  {page > 1 && (
+                    <Link href={pageHref(page - 1)} className={`${styles.pageLink} ${styles.pageArrow}`} rel="prev">
+                      {bn ? 'আগের' : 'Previous'}
+                    </Link>
+                  )}
+                  <span className={styles.pageList}>
+                    {pageItems(page, totalPages).map((entry, index) =>
+                      entry === 'ellipsis' ? (
+                        <span key={`ellipsis-${index}`} className={styles.pageEllipsis} aria-hidden="true">…</span>
+                      ) : (
+                        <Link
+                          key={entry}
+                          href={pageHref(entry)}
+                          className={`${styles.pageLink} ${entry === page ? styles.pageLinkActive : ''}`.trim()}
+                          aria-current={entry === page ? 'page' : undefined}
+                          aria-label={bn ? `পৃষ্ঠা ${entry}` : `Page ${entry}`}
+                        >
+                          {entry}
+                        </Link>
+                      ),
+                    )}
+                  </span>
+                  {page < totalPages && (
+                    <Link href={pageHref(page + 1)} className={`${styles.pageLink} ${styles.pageArrow}`} rel="next">
+                      {bn ? 'পরের' : 'Next'}
+                    </Link>
+                  )}
+                </nav>
+              )}
+            </>
           ) : (
             <div className={styles.empty}>
               <p>{t(lang, 'empty')}</p>

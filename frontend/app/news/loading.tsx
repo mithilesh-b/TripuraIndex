@@ -33,7 +33,7 @@ export default function Loading() {
             <div className={`${styles.list} ${styles.grid}`}>
               {[0, 1, 2, 3, 4, 5].map(index => (
                 <div key={index} className={styles.card}>
-                  <span className={styles.skBlock} style={{ width: '100%', aspectRatio: '16 / 10', borderRadius: 0 }} />
+                  <span className={styles.skBlock} style={{ width: '100%', aspectRatio: '16 / 9', borderRadius: 0 }} />
                   <div className={styles.cardBody}>
                     <span className={styles.skBlock} style={{ width: 96, height: 10 }} />
                     <span className={styles.skBlock} style={{ width: index % 2 ? '72%' : '88%', height: 18, marginTop: 10 }} />
