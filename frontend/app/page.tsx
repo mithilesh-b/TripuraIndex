@@ -4,12 +4,10 @@ import { cookies } from "next/headers";
 import ArrowRight01Icon from "@hugeicons/core-free-icons/ArrowRight01Icon";
 import FireIcon from "@hugeicons/core-free-icons/FireIcon";
 import FlashIcon from "@hugeicons/core-free-icons/FlashIcon";
-import ArrowUp02Icon from "@hugeicons/core-free-icons/ArrowUp02Icon";
 import { api, siteUrl } from "@/lib/api";
 import { pageMetadata } from "@/lib/seo";
 import { t } from "@/lib/i18n";
 import { JsonLd } from "@/components/Cards";
-import AdvertisingEnquiry from "@/components/AdvertisingEnquiry";
 import { topStories } from "./_home/top-stories";
 import DiscoverTripura from "./_home/DiscoverTripura";
 import LazySection from "./_home/LazySection";
@@ -195,6 +193,15 @@ export default function Home() {
             </Suspense>
           </aside>
         </div>
+        <section
+          id="advertise"
+          aria-label={t(lang, "advertise")}
+          className={`${styles.adsWrap} scroll-mt-36`}
+        >
+          <div id="local-offers" className="scroll-mt-36">
+            <LazySection section="ads" lang={lang} label={bn ? "স্পনসর" : "Sponsors"} hideSkeleton />
+          </div>
+        </section>
         <div className={styles.categoriesWrap}>
           <LazySection
             section="job-categories"
@@ -225,21 +232,6 @@ export default function Home() {
             />
           </div>
         </div>
-        <section
-          id="advertise"
-          aria-label={t(lang, "advertise")}
-          className={`${styles.adsWrap} scroll-mt-36`}
-        >
-          <div id="local-offers" className="scroll-mt-36">
-            <LazySection section="ads" lang={lang} label={t(lang, "ads")} hideSkeleton />
-          </div>
-          <AdvertisingEnquiry
-            lang={lang}
-            className={styles.adEnquiry}
-            arrowIcon={<Icon icon={ArrowRight01Icon} size={16} />}
-            closeIcon={<Icon icon={ArrowUp02Icon} size={16} />}
-          />
-        </section>
         <div className={styles.districtsWrap}>
           <LazySection
             section="districts"

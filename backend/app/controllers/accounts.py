@@ -66,14 +66,18 @@ def submit_advertisement(db, u, p):
     if not p.get("title"):
         raise HTTPException(400, "Title required")
     adv = db.query(M.Advertiser).filter_by(user_id=u.id).first()
+    business_website = p.get("website") or p.get("link_url")
     if not adv:
         adv = M.Advertiser(
             user_id=u.id, business_name=p.get("business_name") or u.name or "Advertiser",
-            email=u.email, phone=p.get("phone"),
+            email=u.email, phone=p.get("phone"), website=business_website,
         )
         db.add(adv)
         db.commit()
         db.refresh(adv)
+    elif not adv.website and business_website:
+        adv.website = business_website
+        db.commit()
     d = db.query(M.District).filter_by(slug=p.get("district_slug")).first() if p.get("district_slug") else None
 
     def pd(v):
@@ -82,6 +86,8 @@ def submit_advertisement(db, u, p):
         except Exception:
             return None
 
+    plan = p.get("plan") or "free"
+    placement = p.get("placement") or ("homepage" if plan in ("standard", "featured", "premium") else "advertisements")
     a = M.Ad(
         slug=uniq_slug(db, M.Ad, slugify(p["title"])),
         advertiser_id=adv.id, title=p["title"], description=p.get("description"),
@@ -89,7 +95,7 @@ def submit_advertisement(db, u, p):
         locality=p.get("locality"), image_url=p.get("image_url"), offer=p.get("offer"),
         terms=p.get("terms"), valid_from=pd(p.get("valid_from")), valid_to=pd(p.get("valid_to")),
         link_url=p.get("link_url"), phone=p.get("phone") or p.get("contact_phone"),
-        plan=p.get("plan") or "free", placement=p.get("placement") or "advertisements",
+        plan=plan, placement=placement,
         status="pending",
     )
     db.add(a)

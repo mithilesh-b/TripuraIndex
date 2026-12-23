@@ -1462,40 +1462,314 @@
   margin-top: 4px;
 }
 
-/* ---------- Advertisements ---------- */
+/* ---------- Sponsors / advertisements ---------- */
 
 .adsWrap {
   min-width: 0;
   scroll-margin-top: 9rem;
 }
 
-.adsHeading {
-  margin-bottom: 14px;
-  font-family: var(--font-home-display) !important;
-  font-size: clamp(1.4rem, 1.7vw, 1.7rem) !important;
-  font-weight: 500 !important;
-  line-height: 1.15;
+.sponsors {
+  margin-bottom: 16px;
+  padding: clamp(18px, 1.9vw, 26px);
+  border: 1px solid var(--home-line);
+  border-top: 3px solid var(--home-accent);
+  border-radius: 2px;
+  background: var(--home-surface);
+}
+
+.sponsorsHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px 24px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--home-line);
+}
+
+.sponsorsHeadCopy {
+  max-width: 60ch;
+}
+
+.sponsorsEyebrow {
+  color: var(--home-accent);
+  font-family: var(--font-home-ui);
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: .13em;
+  text-transform: uppercase;
+}
+
+.sponsorsTitle {
+  margin-top: 4px;
+  color: var(--home-ink);
+  font-family: var(--font-home-display);
+  font-size: clamp(1.5rem, 1.9vw, 1.9rem);
+  font-weight: 500;
+  line-height: 1.12;
   letter-spacing: -.015em;
 }
 
-.adsGrid {
-  margin-bottom: 16px;
+.sponsorsSubtitle {
+  margin-top: 6px;
+  color: var(--home-muted);
+  font-size: 13px;
+  line-height: 1.55;
 }
 
-.adsWrap article {
+.sponsorsCta {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 9px 13px;
+  border: 1px solid var(--home-ink);
+  border-radius: 2px;
+  color: var(--home-ink);
+  font-family: var(--font-home-ui);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.home .sponsorsCta:hover {
+  border-color: var(--home-accent);
+  background: var(--home-accent);
+  color: var(--home-surface);
+}
+
+.sponsorsActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.sponsorNav {
+  display: inline-flex;
+  gap: 6px;
+}
+
+.sponsorNavBtn {
+  display: inline-flex;
+  width: 36px;
+  height: 36px;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 1px solid var(--home-line);
+  border-radius: 2px;
+  background: var(--home-surface);
+  color: var(--home-ink);
+}
+
+.home .sponsorNavBtn:hover {
+  border-color: var(--home-accent);
+  background: var(--home-accent);
+  color: var(--home-surface);
+}
+
+.sponsorViewport {
+  margin-top: 16px;
+  overflow: hidden;
+}
+
+.sponsorTrack {
+  display: flex;
+  margin-left: -16px;
+  touch-action: pan-y pinch-zoom;
+}
+
+.sponsorSlide {
+  flex: 0 0 100%;
+  min-width: 0;
+  padding-left: 16px;
+}
+
+@media (min-width: 640px) {
+  .sponsorSlide {
+    flex-basis: 50%;
+  }
+}
+
+@media (min-width: 1024px) {
+  .sponsorSlide {
+    flex-basis: 33.333333%;
+  }
+}
+
+.sponsorCard {
+  height: 100%;
+  min-width: 0;
   overflow: hidden;
   border: 1px solid var(--home-line);
-  border-radius: 2px !important;
+  border-radius: 2px;
   background: var(--home-surface);
-  box-shadow: none !important;
+  box-shadow: none;
 }
 
-.adsWrap article h3 {
+.sponsorLink {
+  display: flex;
+  height: 100%;
+  flex-direction: column;
+  color: inherit;
+}
+
+.sponsorLink:hover .sponsorTitle,
+.sponsorLink:hover .sponsorMore {
+  color: var(--home-accent);
+}
+
+.sponsorMedia {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  border-bottom: 1px solid var(--home-line);
+  background: var(--home-surface-2);
+}
+
+.sponsorImage {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  border-radius: 0 !important;
+  background: transparent !important;
+}
+
+.sponsorBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 7px;
+  border: 1px solid var(--home-line);
+  border-radius: 2px;
+  background: var(--home-surface);
+  color: var(--home-ink);
+  font-family: var(--font-home-ui);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+
+.sponsorMedia .sponsorBadge {
+  position: absolute;
+  top: 9px;
+  left: 9px;
+}
+
+.sponsorBadgeInline {
+  align-self: flex-start;
+  margin-bottom: 9px;
+  border-color: var(--home-accent);
+  color: var(--home-accent);
+}
+
+.sponsorBody {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  padding: 14px 15px 13px;
+}
+
+.sponsorBusiness {
+  color: var(--home-accent);
+  font-family: var(--font-home-ui);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+
+.sponsorTitle {
+  margin-top: 4px;
   color: var(--home-ink);
   font-family: var(--font-home-display);
   font-size: 16px;
   font-weight: 500;
   line-height: 1.35;
+}
+
+.sponsorDesc {
+  display: -webkit-box;
+  margin-top: 6px;
+  overflow: hidden;
+  color: var(--home-muted);
+  font-family: var(--font-home-ui);
+  font-size: 12.5px;
+  line-height: 1.55;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.sponsorFoot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 10px;
+  margin-top: auto;
+  padding-top: 12px;
+  color: var(--home-muted);
+  font-family: var(--font-home-ui);
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.sponsorMore {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--home-ink);
+  font-weight: 600;
+}
+
+.sponsorsFooter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  margin-top: 14px;
+}
+
+.sponsorDots {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.sponsorDot {
+  width: 18px;
+  height: 4px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: var(--home-line);
+}
+
+.home .sponsorDot:hover {
+  background: var(--home-muted);
+}
+
+.sponsorDotActive {
+  background: var(--home-accent) !important;
+}
+
+.sponsorsNote {
+  flex: 1 1 320px;
+  color: var(--home-muted);
+  font-family: var(--font-home-ui);
+  font-size: 11px;
+  line-height: 1.5;
 }
 
 .adEnquiry {

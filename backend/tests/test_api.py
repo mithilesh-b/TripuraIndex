@@ -258,6 +258,45 @@ def test_auth_diagnostics(monkeypatch):
   assert checks["Backend authentication routes"]=="PASS"
   monkeypatch.setenv("ENVIRONMENT","production")
   assert c.get("/api/auth/diagnostics").status_code==404
+def test_homepage_sponsors_expose_business_and_paid_placement_default():
+ from types import SimpleNamespace
+ from app.main import SessionLocal
+ from app.utils.auth import token
+ from app import models as M
+ import datetime as dt
+ with TestClient(app) as c:
+  with SessionLocal() as db:
+   db.query(M.Ad).filter(M.Ad.slug.like("sponsor-test-%")).delete(synchronize_session=False)
+   db.query(M.User).filter_by(email="sponsor-test@test.in").delete(synchronize_session=False)
+   user=M.User(email="sponsor-test@test.in", name="Sponsor Test", auth_provider="google", email_verified=True, role="user", password_hash=None)
+   db.add(user); db.commit(); uid=user.id
+   adv=M.Advertiser(user_id=uid, business_name="Sponsor Test Stores", website="https://sponsor.example")
+   db.add(adv); db.commit()
+   today=dt.date.today()
+   db.add(M.Ad(slug="sponsor-test-home", advertiser_id=adv.id, title="Sponsor Home Banner", status="approved", placement="homepage", plan="standard", valid_to=today+dt.timedelta(days=30)))
+   db.add(M.Ad(slug="sponsor-test-expired", advertiser_id=adv.id, title="Expired Sponsor", status="approved", placement="homepage", plan="standard", valid_to=today-dt.timedelta(days=1)))
+   db.commit()
+  headers={"Authorization":"Bearer "+token(SimpleNamespace(id=uid,email="sponsor-test@test.in",role="user"))}
+  try:
+   feed=c.get("/api/advertisements", params={"placement":"homepage"}).json()
+   item=next(x for x in feed["items"] if x["slug"]=="sponsor-test-home")
+   assert item["business_name"]=="Sponsor Test Stores" and item["website"]=="https://sponsor.example"
+   assert all(x["slug"]!="sponsor-test-expired" for x in feed["items"])
+   detail=c.get("/api/advertisements-by-slug/sponsor-test-home").json()
+   assert detail["business_name"]=="Sponsor Test Stores"
+   submitted=c.post("/api/advertise/submit", headers=headers, json={"title":"Sponsor Test Paid Placement","business_name":"Sponsor Test Stores","plan":"featured","link_url":"https://sponsor.example/offer"})
+   assert submitted.status_code==200 and submitted.json()["placement"]=="homepage" and submitted.json()["status"]=="pending"
+   free=c.post("/api/advertise/submit", headers=headers, json={"title":"Sponsor Test Free Placement","plan":"free"})
+   assert free.status_code==200 and free.json()["placement"]=="advertisements"
+  finally:
+   with SessionLocal() as db:
+    db.query(M.Ad).filter(M.Ad.slug.like("sponsor-test-%")).delete(synchronize_session=False)
+    adv=db.query(M.Advertiser).filter_by(user_id=uid).first()
+    if adv: db.delete(adv)
+    u=db.get(M.User,uid)
+    if u: db.delete(u)
+    db.commit()
+
 def test_auth_flow():
  from types import SimpleNamespace
  from app.auth import token

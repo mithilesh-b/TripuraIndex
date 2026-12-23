@@ -349,6 +349,22 @@ def recruitment_calendar(month=None, from_date=None, to_date=None, type=None, or
     }
 
 
+def _advertisers_by_id(db, ads):
+    ids = {a.advertiser_id for a in ads if a.advertiser_id}
+    if not ids:
+        return {}
+    return {adv.id: adv for adv in db.query(M.Advertiser).filter(M.Advertiser.id.in_(ids)).all()}
+
+
+def _public_ad(db, a, advertiser=None):
+    return {
+        **ser(a),
+        "district_slug": dslug(db, a.district_id),
+        "business_name": advertiser.business_name if advertiser else None,
+        "website": advertiser.website if advertiser else None,
+    }
+
+
 def ads_list(db, category=None, district=None, placement=None, skip=0, limit=24):
     today = datetime.date.today()
     query = db.query(M.Ad).filter(M.Ad.status == "approved", or_(M.Ad.valid_to == None, M.Ad.valid_to >= today))
@@ -360,8 +376,10 @@ def ads_list(db, category=None, district=None, placement=None, skip=0, limit=24)
         d = db.query(M.District).filter_by(slug=district).first()
         if d:
             query = query.filter(M.Ad.district_id == d.id)
+    ads = query.order_by(M.Ad.created_at.desc()).offset(skip).limit(limit).all()
+    advertisers = _advertisers_by_id(db, ads)
     return {
-        "items": [{**ser(a), "district_slug": dslug(db, a.district_id)} for a in query.order_by(M.Ad.created_at.desc()).offset(skip).limit(limit).all()],
+        "items": [_public_ad(db, a, advertisers.get(a.advertiser_id)) for a in ads],
         "total": query.count(),
     }
 
@@ -370,7 +388,8 @@ def ad_one(db, slug):
     a = db.query(M.Ad).filter_by(slug=slug, status="approved").first()
     if not a:
         raise HTTPException(404, "Advertisement not found")
-    return {**ser(a), "district_slug": dslug(db, a.district_id)}
+    adv = db.get(M.Advertiser, a.advertiser_id) if a.advertiser_id else None
+    return _public_ad(db, a, adv)
 
 
 def ad_event(db, slug, payload):

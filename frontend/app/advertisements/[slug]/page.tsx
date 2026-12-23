@@ -21,7 +21,7 @@ export default function Page({ params }: any) {
   return (
     <div className="site-page container-x max-w-4xl py-8 md:py-10">
       <Crumb items={[{ label: 'Home', href: '/' }, { label: 'Advertisements', href: '/advertisements' }, { label: a.title }]} />
-      <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--muted)]">Sponsored</p>
+      <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--muted)]">Sponsored{a.business_name ? ` · ${a.business_name}` : ''}</p>
       <h1 className="ui-title mt-2">{a.title}</h1>
       <p className="ui-meta mt-3">
         {a.category && <span>{a.category}</span>}
