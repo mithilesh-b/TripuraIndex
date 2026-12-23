@@ -1,6 +1,7 @@
 import type { CSSProperties, ReactNode } from 'react';
 import styles from './skeleton.module.css';
 import homeStyles from '@/app/home.module.css';
+import { HomePageSkeleton } from '@/app/_home/HomeSkeletons';
 
 /** Decorative shapes stay out of the accessibility tree; announce each region once. */
 export function Skeleton({ className = '', style }: { className?: string; style?: CSSProperties }) {
@@ -123,20 +124,5 @@ function ShortcutRowPlaceholder() {
 }
 
 export function HomeSkeleton() {
-  return <div className="container-x flex flex-col gap-10 pt-5 md:gap-12 md:pt-8">
-    <div className="grid gap-6 lg:grid-cols-[2.05fr_1fr]">
-      <TopStoriesSkeleton />
-      <SectionSkeleton section="job-alerts" />
-      <div className={`${homeStyles.panel} ${homeStyles.jobColumn} min-w-0`}>
-        <SectionSkeleton section="jobs" />
-        <div className={homeStyles.trendingRow} aria-hidden="true"><ShortcutRowPlaceholder /></div>
-      </div>
-      <div className={homeStyles.sidebar}><SectionSkeleton section="latest-news" /></div>
-    </div>
-    <SectionSkeleton section="job-categories" />
-    <SectionSkeleton section="deadlines" />
-    <SectionSkeleton section="ads" />
-    <div className="grid gap-8 md:grid-cols-2"><SectionSkeleton section="education" /><SectionSkeleton section="schemes" /></div>
-    <SectionSkeleton section="districts" />
-  </div>;
+  return <HomePageSkeleton />;
 }

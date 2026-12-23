@@ -8,9 +8,9 @@ import styles from './page-ui.module.css';
 
 export function Empty({ lang = 'en' }: { lang?: Lang }) {
   return (
-    <div className="rounded-2xl border border-dashed border-[var(--rule)] bg-[var(--surface-soft)] px-6 py-12 text-center">
+    <div className="flex flex-col items-center justify-center rounded-[2px] border border-[var(--rule)] border-t-[3px] border-t-[var(--text-primary)] bg-[var(--surface)] px-6 py-12 text-center">
       <p className="text-sm text-[var(--muted)]">{t(lang, 'empty')}</p>
-      <Link href="/editorial-policy" className="mt-3 inline-flex items-center gap-1.5 text-sm font-medium text-[var(--accent)] hover:underline">
+      <Link href="/editorial-policy" className="mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--accent)] hover:underline">
         {lang === 'bn' ? 'আমরা কীভাবে উৎস যাচাই করি' : 'How we verify sources'}<ArrowRight size={14} aria-hidden />
       </Link>
     </div>
@@ -21,7 +21,7 @@ export function BnPending({ item, lang }: any) {
   if (lang !== 'bn') return null;
   const done = item?.translation_status === 'done' || item?.summary_bn || item?.title_bn;
   if (done) return null;
-  return <p className="mt-4 rounded-md border border-[#F0D9A8] bg-[#FFF7E6] p-3 text-sm dark:border-yellow-800 dark:bg-yellow-950/40" lang="bn">{t('bn', 'bnPending')}</p>;
+  return <p className="mt-4 rounded-[2px] border border-[#E4D3A3] border-l-[3px] border-l-[#B77B12] bg-[#FBF6E7] p-3 text-sm text-[#5C4A1E] dark:border-[#4A3D20] dark:border-l-[#E0A33A] dark:bg-[#221D10] dark:text-[#E8D9B5]" lang="bn">{t('bn', 'bnPending')}</p>;
 }
 
 /** Homepage-style page header: breadcrumb, eyebrow, display title, muted subtitle, optional actions. */
@@ -55,15 +55,14 @@ export function NewsCard({ n, lang = 'en' }: any) {
   const title = lang === 'bn' && n.title_bn ? n.title_bn : n.title;
   const sum = lang === 'bn' && n.summary_bn ? n.summary_bn : n.summary;
   return (
-    <article className="ui-panel ui-panel-hover group flex h-full flex-col overflow-hidden">
-      <NewsPhoto story={n} lang={lang} className="px-3 pt-3" />
+    <article className="group flex h-full flex-col overflow-hidden rounded-[2px] border border-[var(--rule)] bg-[var(--surface)]">
+      <NewsPhoto story={n} lang={lang} />
       <Link href={`/news/${n.slug}`} className="flex h-full flex-col">
-        <div className="h-1 w-full bg-gradient-to-r from-teal-700 via-teal-500 to-transparent" aria-hidden />
         <div className="flex flex-1 flex-col p-4 md:p-5">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--accent)]">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--accent)]">
             {(n.category || 'local-events').replaceAll('-', ' ')}{n.district_slug ? ` · ${n.district_slug.replaceAll('-', ' ')}` : ''}
           </p>
-          <h3 className="mt-2 text-[15px] font-semibold leading-snug tracking-[-0.015em] decoration-[var(--accent)] group-hover:underline group-hover:underline-offset-4">{title}</h3>
+          <h3 className="mt-2 text-[17px] font-semibold leading-snug tracking-[-0.01em] decoration-[var(--accent)] group-hover:underline group-hover:underline-offset-4">{title}</h3>
           {sum && <p className="mt-2 line-clamp-3 text-sm leading-relaxed text-[var(--muted)]">{sum}</p>}
           <p className={`${styles.meta} mt-auto pt-3`}>
             {n.publisher && <span>{n.publisher}</span>}

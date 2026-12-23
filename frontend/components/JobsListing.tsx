@@ -1,13 +1,30 @@
 import Link from 'next/link';
 import { cookies } from 'next/headers';
-import { ArrowLeft, ArrowRight, ArrowUpRight, Search } from 'lucide-react';
-import { api } from '@/lib/api';
-import { JobCard, Empty, Crumb, JsonLd } from './Cards';
+import ArrowLeft01Icon from '@hugeicons/core-free-icons/ArrowLeft01Icon';
+import ArrowRight01Icon from '@hugeicons/core-free-icons/ArrowRight01Icon';
+import ArrowUpRight01Icon from '@hugeicons/core-free-icons/ArrowUpRight01Icon';
+import Award01Icon from '@hugeicons/core-free-icons/Award01Icon';
+import Building02Icon from '@hugeicons/core-free-icons/Building02Icon';
+import Calendar03Icon from '@hugeicons/core-free-icons/Calendar03Icon';
+import ClipboardCheckIcon from '@hugeicons/core-free-icons/ClipboardCheckIcon';
+import FireIcon from '@hugeicons/core-free-icons/FireIcon';
+import FlashIcon from '@hugeicons/core-free-icons/FlashIcon';
+import GraduationCapIcon from '@hugeicons/core-free-icons/GraduationCapIcon';
+import IdentityCardIcon from '@hugeicons/core-free-icons/IdentityCardIcon';
+import LandmarkIcon from '@hugeicons/core-free-icons/LandmarkIcon';
+import Search01Icon from '@hugeicons/core-free-icons/Search01Icon';
+import Shield01Icon from '@hugeicons/core-free-icons/Shield01Icon';
+import UserMultipleIcon from '@hugeicons/core-free-icons/UserMultipleIcon';
+import { api, fmtDate } from '@/lib/api';
+import { Crumb, JsonLd } from './Cards';
+import ContentRefresh from './ContentRefresh';
+import Icon from './Icon';
 import JobCategories from './JobCategories';
 import JobTrending from './JobTrending';
 import { JOB_FILTER_CATEGORIES } from '@/lib/job-categories';
+import { t, type Lang } from '@/lib/i18n';
 import { breadcrumbs } from '@/lib/seo';
-import ContentRefresh from './ContentRefresh';
+import styles from './jobs-listing.module.css';
 
 type Params = Record<string, string | string[] | undefined>;
 const PAGE_SIZE = 20;
@@ -25,6 +42,63 @@ const officialBoards = {
     ['DRDO', 'https://www.drdo.gov.in/drdo/en/offerings/vacancies'],
   ],
 };
+
+const categoryIcons = {
+  'tripura-government': <Icon icon={LandmarkIcon} size={19} />,
+  'central-government': <Icon icon={Building02Icon} size={19} />,
+  'police-defence': <Icon icon={Shield01Icon} size={19} />,
+  teaching: <Icon icon={GraduationCapIcon} size={19} />,
+  results: <Icon icon={ClipboardCheckIcon} size={19} />,
+  'admit-cards': <Icon icon={IdentityCardIcon} size={19} />,
+  education: <Icon icon={Award01Icon} size={19} />,
+  private: <Icon icon={UserMultipleIcon} size={19} />,
+};
+
+function JobResultCard({ job, lang }: { job: any; lang: Lang }) {
+  const bn = lang === 'bn';
+  const ns = t(lang, 'notSpecified');
+  const st = job.computed_status;
+  const sector = job.categories?.includes('central-government') ? (bn ? 'কেন্দ্রীয় সরকার' : 'Central govt')
+    : job.categories?.includes('tripura-government') ? (bn ? 'ত্রিপুরা সরকার' : 'Tripura govt')
+      : job.job_type;
+  const update = job.notice_type === 'result' || job.notice_type === 'admit-card';
+  const badge = update ? (
+    <span className={styles.badge}>{job.notice_type === 'result' ? (bn ? 'ফলাফল' : 'Result') : (bn ? 'প্রবেশপত্র' : 'Admit card')}</span>
+  ) : st === 'closing-soon' ? (
+    <span className={`${styles.badge} ${styles.badgeUrgent}`}>{t(lang, 'closingSoon')}</span>
+  ) : st === 'closed' ? (
+    <span className={`${styles.badge} ${styles.badgeClosed}`}>{t(lang, 'closed')}</span>
+  ) : st === 'applications-open' && job.deadline ? (
+    <span className={`${styles.badge} ${styles.badgeOpen}`}>{t(lang, 'applicationsOpen')}</span>
+  ) : null;
+  const d = job.deadline ? new Date(job.deadline) : null;
+  return (
+    <article className={styles.jobCard}>
+      <time className={styles.jobDate} dateTime={job.deadline || undefined} aria-label={job.deadline ? fmtDate(job.deadline) : ns}>
+        <span className={styles.jobDateDay}>{d ? d.toLocaleDateString(bn ? 'bn-IN' : 'en-IN', { day: '2-digit', timeZone: 'Asia/Kolkata' }) : '—'}</span>
+        <span className={styles.jobDateMonth}>{d ? d.toLocaleDateString(bn ? 'bn-IN' : 'en-IN', { month: 'short', timeZone: 'Asia/Kolkata' }) : (bn ? 'তারিখ নেই' : 'No date')}</span>
+      </time>
+      <div className={styles.jobBody}>
+        <div className={styles.jobTop}>
+          {sector && <span className={styles.jobSector}>{sector}</span>}
+          {badge}
+        </div>
+        <Link href={`/jobs/${job.slug}`}><h3 className={styles.jobTitle}>{bn && job.title_bn ? job.title_bn : job.title}</h3></Link>
+        <p className={styles.jobMeta}>
+          {job.organization && <span>{job.organization}</span>}
+          <span>{job.qualification ? `${bn ? 'যোগ্যতা' : 'Qualification'}: ${job.qualification}` : ns}</span>
+          <span>{bn ? 'শূন্যপদ' : 'Vacancies'}: {job.vacancies ?? '—'}</span>
+        </p>
+        {(job.apply_url || job.notification_url) && (
+          <a href={job.apply_url || job.notification_url} target="_blank" rel="noopener" className={styles.jobApply}>
+            {update ? (bn ? 'অফিসিয়াল আপডেট' : 'Official update') : t(lang, 'apply')}
+            <Icon icon={ArrowUpRight01Icon} size={13} />
+          </a>
+        )}
+      </div>
+    </article>
+  );
+}
 
 export default async function JobsListing({ searchParams = {} }: { searchParams?: Params }) {
   const lang = cookies().get('ti_lang')?.value === 'bn' ? 'bn' : 'en';
@@ -64,44 +138,118 @@ export default async function JobsListing({ searchParams = {} }: { searchParams?
     { label: bn ? 'অ্যাপ্রেন্টিসশিপ' : 'Apprenticeships', value: 'apprenticeship' },
   ];
   return (
-    <div className="site-page container-x py-8 md:py-10">
-      <ContentRefresh />
-      <JsonLd data={breadcrumbs([{ name: 'Home', path: '/' }, { name: 'Jobs', path: '/jobs' }])} />
-      <Crumb items={[{ label: bn ? 'হোম' : 'Home', href: '/' }, { label: bn ? 'চাকরি' : 'Jobs' }]} />
-      <p className="ui-eyebrow">{bn ? 'কর্মসংস্থান' : 'Employment'}</p>
-      <div className="mt-2 flex flex-wrap items-end justify-between gap-4">
-        <h1 className="ui-title">{bn ? 'ত্রিপুরায় চাকরি' : 'Jobs in Tripura'}</h1>
-        <Link href="/recruitment-calendar" className="inline-flex items-center gap-1.5 text-sm font-medium text-[var(--accent)] hover:underline">{bn ? 'নিয়োগ ক্যালেন্ডার' : 'Recruitment calendar'}<ArrowRight size={15} aria-hidden /></Link>
+    <div lang={lang} className={styles.shell}>
+      <div className={`container-x ${styles.page}`}>
+        <ContentRefresh />
+        <JsonLd data={breadcrumbs([{ name: 'Home', path: '/' }, { name: 'Jobs', path: '/jobs' }])} />
+        <Crumb items={[{ label: bn ? 'হোম' : 'Home', href: '/' }, { label: bn ? 'চাকরি' : 'Jobs' }]} />
+        <header className={styles.masthead}>
+          <div className={styles.mastheadRow}>
+            <div className={styles.mastheadCopy}>
+              <span className={styles.kicker}>{bn ? 'কর্মসংস্থান' : 'Employment'}</span>
+              <h1 className={styles.title}>{bn ? 'ত্রিপুরায় চাকরি' : 'Jobs in Tripura'}</h1>
+              <p className={styles.subtitle}>
+                {bn ? 'নিয়োগের ক্ষেত্র অনুযায়ী চাকরি, ফলাফল ও প্রবেশপত্র খুঁজুন। আবেদনের আগে মূল বিজ্ঞপ্তিতে যোগ্যতা, শেষ তারিখ ও ফি যাচাই করুন।' : 'Browse vacancies, results and admit cards by recruitment category. Check eligibility, the deadline and any fees in the original notice before applying.'}
+              </p>
+            </div>
+            <Link href="/recruitment-calendar" className={styles.mastheadLink}>
+              {bn ? 'নিয়োগ ক্যালেন্ডার' : 'Recruitment calendar'}<Icon icon={Calendar03Icon} size={14} />
+            </Link>
+          </div>
+        </header>
+        <div className={styles.categoriesWrap}>
+          <JobCategories
+            counts={categories?.counts}
+            totals={categories?.totals}
+            lang={lang}
+            selected={category}
+            icons={categoryIcons}
+            arrow={<Icon icon={ArrowRight01Icon} size={15} />}
+          />
+        </div>
+        <section id="job-listings" aria-labelledby="job-listings-title" className={styles.listings}>
+          <div className={styles.sectionHead}>
+            <h2 id="job-listings-title" className={styles.sectionTitle}>
+              {selected ? (bn ? selected.titleBn : selected.title) : (bn ? 'সব বিজ্ঞপ্তি' : 'All notifications')}
+            </h2>
+            <Link href="/jobs#job-listings" className={styles.sectionLink}>{bn ? 'ফিল্টার মুছুন' : 'Clear filters'}</Link>
+          </div>
+          {boards && <nav aria-label={bn ? 'সরকারি নিয়োগ পোর্টাল' : 'Official recruitment portals'} className={styles.boards}>
+            <span className={styles.boardsLabel}>{bn ? 'সরকারি পোর্টাল' : 'Official portals'}</span>
+            {boards.map(([name, url]) => <a key={url} href={url} target="_blank" rel="noopener noreferrer" className={styles.boardLink}>
+              {name}<Icon icon={ArrowUpRight01Icon} size={12} />
+            </a>)}
+          </nav>}
+          <nav aria-label={bn ? 'চাকরির ধরন' : 'Job types'} className={styles.tabs}>
+            {tabs.map(tab => <Link key={tab.value} href={href({ type: tab.value })} aria-current={type === tab.value ? 'page' : undefined} className={styles.tab}>{tab.label}</Link>)}
+            {!update && <Link href={href({ closing: closing ? '' : '1' })} aria-current={closing ? 'page' : undefined} className={styles.tab}>{bn ? 'শীঘ্রই শেষ' : 'Closing soon'}</Link>}
+          </nav>
+          <form key={params.toString()} action="/jobs#job-listings" className={styles.filters} role="search">
+            {type && <input type="hidden" name="type" value={type} />}
+            {closing && <input type="hidden" name="closing" value="1" />}
+            {value('qualification') && <input type="hidden" name="qualification" value={value('qualification')} />}
+            <label className={`${styles.field} ${styles.fieldSearch}`}>
+              <span className={styles.fieldLabel}>{bn ? 'খুঁজুন' : 'Search notifications'}</span>
+              <span className={styles.searchBox}>
+                <Icon icon={Search01Icon} size={16} />
+                <input name="q" defaultValue={value('q')} placeholder={bn ? 'সংস্থা বা পদের নাম…' : 'Organisation or post…'} className={styles.searchInput} />
+              </span>
+            </label>
+            <label className={`${styles.field} ${styles.fieldCategory}`}>
+              <span className={styles.fieldLabel}>{bn ? 'বিভাগ' : 'Category'}</span>
+              <select name="category" defaultValue={category} className={styles.select}>
+                <option value="">{bn ? 'সব বিভাগ' : 'All Categories'}</option>
+                {JOB_FILTER_CATEGORIES.map(item => <option key={item.id} value={item.id}>{bn ? item.titleBn : item.option}</option>)}
+              </select>
+            </label>
+            <label className={`${styles.field} ${styles.fieldDistrict}`}>
+              <span className={styles.fieldLabel}>{bn ? 'জেলা' : 'District'}</span>
+              <select name="district" defaultValue={value('district')} className={styles.select}>
+                <option value="">{bn ? 'সব জেলা' : 'All districts'}</option>
+                {(districts || []).map((d: any) => <option key={d.id} value={d.slug}>{bn && d.name_bn ? d.name_bn : d.name}</option>)}
+              </select>
+            </label>
+            <button className={styles.submitBtn}>{bn ? 'ছাঁকুন' : 'Filter'}</button>
+            <label className={styles.checkRow}>
+              <input type="checkbox" name="active" value="1" defaultChecked={active} />{bn ? 'শুধু সক্রিয় আবেদন' : 'Active applications only'}
+            </label>
+            <JobTrending
+              lang={lang}
+              className={styles.trendingRow}
+              icons={{ flame: <Icon icon={FireIcon} size={15} />, zap: <Icon icon={FlashIcon} size={12} /> }}
+            />
+          </form>
+          {data ? (
+            <>
+              <p className={styles.resultsMeta} role="status">
+                {new Intl.NumberFormat(bn ? 'bn-IN' : 'en-IN').format(total)} {bn ? 'টি বিজ্ঞপ্তি পাওয়া গেছে' : 'notifications found'}
+              </p>
+              {items.length ? (
+                <div className={styles.jobGrid}>
+                  {items.map((job: any) => <JobResultCard key={job.id} job={job} lang={lang} />)}
+                </div>
+              ) : (
+                <div className={styles.empty}>
+                  <p>{t(lang, 'empty')}</p>
+                  <Link href="/editorial-policy">
+                    {bn ? 'আমরা কীভাবে উৎস যাচাই করি' : 'How we verify sources'}<Icon icon={ArrowRight01Icon} size={13} />
+                  </Link>
+                </div>
+              )}
+              {pages > 1 && <nav aria-label={bn ? 'বিজ্ঞপ্তির পৃষ্ঠা' : 'Notification pages'} className={styles.pagination}>
+                {page > 1 ? <Link href={href({ page: String(page - 1) })} className={styles.pageLink}><Icon icon={ArrowLeft01Icon} size={14} />{bn ? 'আগের পৃষ্ঠা' : 'Previous'}</Link> : <span />}
+                <span className={styles.pageInfo}>{bn ? `${page} / ${pages} পৃষ্ঠা` : `Page ${page} of ${pages}`}</span>
+                {page < pages ? <Link href={href({ page: String(page + 1) })} className={styles.pageLink}>{bn ? 'পরের পৃষ্ঠা' : 'Next'}<Icon icon={ArrowRight01Icon} size={14} /></Link> : <span />}
+              </nav>}
+            </>
+          ) : (
+            <div className={styles.error} role="alert">
+              <p>{bn ? 'বিজ্ঞপ্তি লোড করা যায়নি। আবার চেষ্টা করুন।' : 'Could not load notifications. Please try again.'}</p>
+              <Link href={href({ page: String(page) })}>{bn ? 'আবার চেষ্টা করুন' : 'Retry'}<Icon icon={ArrowRight01Icon} size={13} /></Link>
+            </div>
+          )}
+        </section>
       </div>
-      <p className="ui-subtitle mt-3 max-w-2xl">{bn ? 'নিয়োগের ক্ষেত্র অনুযায়ী চাকরি, ফলাফল ও প্রবেশপত্র খুঁজুন। আবেদনের আগে মূল বিজ্ঞপ্তিতে যোগ্যতা, শেষ তারিখ ও ফি যাচাই করুন।' : 'Browse vacancies, results and admit cards by recruitment category. Check eligibility, the deadline and any fees in the original notice before applying.'}</p>
-      <div className="mt-8"><JobCategories counts={categories?.counts} totals={categories?.totals} lang={lang} selected={category} /></div>
-      <section id="job-listings" aria-labelledby="job-listings-title" className="mt-10 scroll-mt-40">
-        <div className="ui-section-title"><h2 id="job-listings-title">{selected ? bn ? selected.titleBn : selected.title : bn ? 'সব বিজ্ঞপ্তি' : 'All notifications'}</h2><Link href="/jobs#job-listings">{bn ? 'ফিল্টার মুছুন' : 'Clear filters'}</Link></div>
-        {boards && <nav aria-label={bn ? 'সরকারি নিয়োগ পোর্টাল' : 'Official recruitment portals'} className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">
-          <span className="text-[var(--muted)]">{bn ? 'সরকারি পোর্টাল' : 'Official portals'}</span>
-          {boards.map(([name,url]) => <a key={url} href={url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-medium text-[var(--accent)] hover:underline">{name}<ArrowUpRight size={13} aria-hidden /></a>)}
-        </nav>}
-        <nav aria-label={bn ? 'চাকরির ধরন' : 'Job types'} className="mt-5 flex flex-wrap gap-2">
-          {tabs.map(tab => <Link key={tab.value} href={href({ type: tab.value })} aria-current={type === tab.value ? 'page' : undefined} className="ui-chip">{tab.label}</Link>)}
-          {!update && <Link href={href({ closing: closing ? '' : '1' })} aria-current={closing ? 'page' : undefined} className="ui-chip">{bn ? 'শীঘ্রই শেষ' : 'Closing soon'}</Link>}
-        </nav>
-        <form key={params.toString()} action="/jobs#job-listings" className="ui-filter mt-5 flex flex-wrap items-end gap-3" role="search">
-          {type && <input type="hidden" name="type" value={type} />}
-          {closing && <input type="hidden" name="closing" value="1" />}
-          {value('qualification') && <input type="hidden" name="qualification" value={value('qualification')} />}
-          <label className="min-w-0 basis-full text-xs font-medium sm:basis-auto sm:flex-1"><span>{bn ? 'খুঁজুন' : 'Search notifications'}</span><span className="relative mt-2 block"><Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--muted)]" aria-hidden /><input name="q" defaultValue={value('q')} placeholder={bn ? 'সংস্থা বা পদের নাম…' : 'Organisation or post…'} className="input !rounded-full !py-2.5 !pl-10 text-sm" /></span></label>
-          <label className="min-w-0 basis-full text-xs font-medium sm:basis-auto"><span>{bn ? 'বিভাগ' : 'Category'}</span><select name="category" defaultValue={category} className="input mt-2 !rounded-full !py-2.5 text-sm sm:w-64"><option value="">{bn ? 'সব বিভাগ' : 'All Categories'}</option>{JOB_FILTER_CATEGORIES.map(item => <option key={item.id} value={item.id}>{bn ? item.titleBn : item.option}</option>)}</select></label>
-          <label className="min-w-0 basis-full text-xs font-medium sm:basis-auto"><span>{bn ? 'জেলা' : 'District'}</span><select name="district" defaultValue={value('district')} className="input mt-2 !rounded-full !py-2.5 text-sm sm:w-44"><option value="">{bn ? 'সব জেলা' : 'All districts'}</option>{(districts || []).map((d: any) => <option key={d.id} value={d.slug}>{bn && d.name_bn ? d.name_bn : d.name}</option>)}</select></label>
-          <button className="btn btn-teal !py-2.5 text-sm">{bn ? 'ছাঁকুন' : 'Filter'}</button>
-          <label className="flex basis-full items-center gap-2 text-sm"><input type="checkbox" name="active" value="1" defaultChecked={active} className="accent-teal-700" />{bn ? 'শুধু সক্রিয় আবেদন' : 'Active applications only'}</label>
-          <JobTrending lang={lang} className="basis-full border-t border-[var(--rule)] pt-4" />
-        </form>
-        {data ? <>
-          <p className="mb-5 mt-6 text-sm text-[var(--muted)]" role="status">{new Intl.NumberFormat(bn ? 'bn-IN' : 'en-IN').format(total)} {bn ? 'টি বিজ্ঞপ্তি পাওয়া গেছে' : 'notifications found'}</p>
-          {items.length ? <div className="grid gap-4 lg:grid-cols-2">{items.map((job: any) => <JobCard key={job.id} j={job} lang={lang} />)}</div> : <Empty lang={lang} />}
-          {pages > 1 && <nav aria-label={bn ? 'বিজ্ঞপ্তির পৃষ্ঠা' : 'Notification pages'} className="mt-8 flex flex-wrap items-center justify-between gap-4 border-t border-[var(--rule)] pt-5">{page > 1 ? <Link href={href({ page: String(page - 1) })} className="ui-chip gap-2"><ArrowLeft size={15} aria-hidden />{bn ? 'আগের পৃষ্ঠা' : 'Previous'}</Link> : <span />}<span className="text-sm text-[var(--muted)]">{bn ? `${page} / ${pages} পৃষ্ঠা` : `Page ${page} of ${pages}`}</span>{page < pages ? <Link href={href({ page: String(page + 1) })} className="ui-chip gap-2">{bn ? 'পরের পৃষ্ঠা' : 'Next'}<ArrowRight size={15} aria-hidden /></Link> : <span />}</nav>}
-        </> : <div className="mt-6 rounded-2xl border border-[var(--rule)] p-6" role="alert"><p>{bn ? 'বিজ্ঞপ্তি লোড করা যায়নি। আবার চেষ্টা করুন।' : 'Could not load notifications. Please try again.'}</p><Link href={href({ page: String(page) })} className="mt-3 inline-block font-medium text-[var(--accent)] underline">{bn ? 'আবার চেষ্টা করুন' : 'Retry'}</Link></div>}
-      </section>
     </div>
   );
 }

@@ -14,15 +14,15 @@ export default function SocialAuth({lang,onError}:{lang:'en'|'bn',onError:(m:str
  const resource=useRemoteData<Prov>(API+'/api/auth/providers'); const prov=resource.data; const unreachable=!!resource.error;
  const s=AUTH_STRINGS[lang]; const bn=lang==='bn';
  const next=(()=>{ try{ const n=new URLSearchParams(location.search).get('next'); return n&&n.startsWith('/')&&!n.startsWith('//')?`?next=${encodeURIComponent(n)}`:'' }catch{ return '' } })();
- const cls="w-full inline-flex items-center justify-center gap-2.5 rounded-full py-2.5 font-semibold transition";
+ const cls="w-full inline-flex items-center justify-center gap-2.5 rounded-[2px] border border-[var(--rule)] bg-[var(--surface)] py-2.5 text-sm font-semibold text-[var(--text-primary)] hover:border-[var(--accent)] hover:text-[var(--accent)]";
  const dis=" opacity-60 cursor-not-allowed";
  return <div>
   <div className="flex items-center gap-3 my-5" role="separator"><span className="h-px flex-1 bg-line"/><span className="text-xs text-[var(--muted)] font-medium">{s.orContinue}</span><span className="h-px flex-1 bg-line"/></div>
   {resource.loading?<LoadingRegion label={bn?'সাইন-ইন অপশন লোড হচ্ছে…':'Loading sign-in options…'}><div className="grid gap-2.5"><Skeleton className="h-11 w-full !rounded-full" /><Skeleton className="h-11 w-full !rounded-full" /></div></LoadingRegion>:<div className="grid gap-2.5">
-   {prov?.google?<a href={`${API}/api/auth/google/login${next}`} className={`${cls} border border-line bg-white dark:bg-transparent hover:border-secondary`}><GoogleG/>{s.google}</a>
-   :<button type="button" disabled className={`${cls} border border-line bg-white dark:bg-transparent${dis}`}><GoogleG/>{s.google}</button>}
-   {prov?.apple?<a href={`${API}/api/auth/apple/login${next}`} className={`${cls} bg-black text-white hover:bg-neutral-800`}><AppleLogo/>{s.apple}</a>
-   :<button type="button" disabled className={`${cls} bg-black text-white${dis}`}><AppleLogo/>{s.apple}</button>}
+   {prov?.google?<a href={`${API}/api/auth/google/login${next}`} className={cls}><GoogleG/>{s.google}</a>
+   :<button type="button" disabled className={`${cls}${dis}`}><GoogleG/>{s.google}</button>}
+   {prov?.apple?<a href={`${API}/api/auth/apple/login${next}`} className={cls}><AppleLogo/>{s.apple}</a>
+   :<button type="button" disabled className={`${cls}${dis}`}><AppleLogo/>{s.apple}</button>}
   </div>}
   {unreachable&&<p className="text-[11px] text-red-600 text-center mt-2.5 flex items-start justify-center gap-1.5" role="alert"><AlertTriangle size={13} className="shrink-0 mt-px"/>{bn?'সাইন-ইন সার্ভারে পৌঁছানো যাচ্ছে না। ব্যাকএন্ড চলছে কিনা (পোর্ট 8000) দেখে রিফ্রেশ করুন।':'Can\'t reach the sign-in server. Make sure the backend is running (port 8000), then refresh.'}</p>}
   {unreachable&&<button type="button" onClick={resource.reload} className="mx-auto mt-2 block text-xs font-medium text-[var(--accent)] underline">{bn?'আবার চেষ্টা করুন':'Retry'}</button>}

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Lang } from '@/lib/i18n';
-import { SectionSkeleton } from '@/components/Skeleton';
+import { HomeSectionSkeleton } from './HomeSkeletons';
 
 const views = {
   'job-categories': () => import('./Categories').then(module => module.default),
@@ -20,9 +20,10 @@ type Props = {
   section: keyof typeof views;
   lang: Lang;
   label: string;
+  hideSkeleton?: boolean;
 };
 
-export default function LazySection({ section, lang, label }: Props) {
+export default function LazySection({ section, lang, label, hideSkeleton = false }: Props) {
   const placeholder = useRef<HTMLDivElement>(null);
   const [content, setContent] = useState<ReactNode>(null);
   const [failed, setFailed] = useState(false);
@@ -103,7 +104,7 @@ export default function LazySection({ section, lang, label }: Props) {
   }
   return (
     <div ref={placeholder}>
-      <SectionSkeleton section={section} label={lang === 'bn' ? `${label} লোড হচ্ছে…` : `Loading ${label}…`} />
+      {hideSkeleton ? null : <HomeSectionSkeleton section={section} label={lang === 'bn' ? `${label} লোড হচ্ছে…` : `Loading ${label}…`} />}
     </div>
   );
 }

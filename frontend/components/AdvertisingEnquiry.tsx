@@ -1,16 +1,17 @@
 'use client';
 
 import Link from 'next/link';
+import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { ArrowRight, ChevronUp } from 'lucide-react';
 import type { Lang } from '@/lib/i18n';
 
-export default function AdvertisingEnquiry({ lang }: { lang: Lang }) {
+export default function AdvertisingEnquiry({ lang, className = '', arrowIcon, closeIcon }: { lang: Lang; className?: string; arrowIcon?: ReactNode; closeIcon?: ReactNode }) {
   const bn = lang === 'bn';
   const [open, setOpen] = useState(false);
 
   return (
-    <div className="rounded-md bg-slate-50 dark:bg-slate-800">
+    <div className={`rounded-md bg-slate-50 dark:bg-slate-800 ${className}`.trim()}>
       <div className="flex flex-col items-start gap-4 p-5 md:flex-row md:items-center">
         <div className="flex-1">
           <h2 id="homepage-advertising" className="text-lg font-semibold tracking-tight">
@@ -24,7 +25,7 @@ export default function AdvertisingEnquiry({ lang }: { lang: Lang }) {
           <button type="button" aria-expanded={open} aria-controls="ad-enquiry-panel" onClick={() => setOpen(!open)}
             className="inline-flex items-center gap-2 rounded-md bg-teal-700 px-4 py-2.5 text-sm font-medium text-white hover:bg-teal-800">
             {open ? (bn ? 'ফর্ম বন্ধ করুন' : 'Close form') : (bn ? 'যোগাযোগ করুন' : 'Contact our team')}
-            {open ? <ChevronUp aria-hidden="true" size={17} /> : <ArrowRight aria-hidden="true" size={17} />}
+            {open ? (closeIcon ?? <ChevronUp aria-hidden="true" size={17} />) : (arrowIcon ?? <ArrowRight aria-hidden="true" size={17} />)}
           </button>
           <Link href="/advertisements" className="text-sm font-medium hover:underline">
             {bn ? 'সব স্থানীয় বিজ্ঞাপন দেখুন' : 'Browse local ads'}

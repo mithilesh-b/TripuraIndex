@@ -1,8 +1,10 @@
 import Link from 'next/link';
-import { ArrowRight, CalendarDays } from 'lucide-react';
+import ArrowRight01Icon from '@hugeicons/core-free-icons/ArrowRight01Icon';
+import Calendar03Icon from '@hugeicons/core-free-icons/Calendar03Icon';
 import { api } from '@/lib/api';
 import LiveIndicator from '@/components/LiveIndicator';
 import { eventDateLabel, festivalState, indiaToday, isEventLive, isListedFestivalStop, upcomingEvents } from '@/lib/tripura-events';
+import Icon from '@/components/Icon';
 import styles from '../home.module.css';
 
 export default async function EventSpotlight({ bn }: { bn: boolean }) {
@@ -18,7 +20,7 @@ export default async function EventSpotlight({ bn }: { bn: boolean }) {
   return (
     <div className={styles.liveStrip}>
       <h2 id="home-events-title" className={styles.liveHeading}>
-        <CalendarDays size={16} aria-hidden />
+        <Icon icon={Calendar03Icon} size={15} />
         {bn ? 'এখন চলছে' : 'What’s live'}
       </h2>
       <ul className={styles.liveItems} aria-labelledby="home-events-title">
@@ -47,7 +49,7 @@ export default async function EventSpotlight({ bn }: { bn: boolean }) {
         ))}
       </ul>
       <Link href={schedule} className={styles.liveSchedule}>
-        {bn ? 'সময়সূচি দেখুন' : 'View schedule'}<ArrowRight size={14} aria-hidden />
+        {bn ? 'সময়সূচি দেখুন' : 'View schedule'}<Icon icon={ArrowRight01Icon} size={14} />
       </Link>
     </div>
   );

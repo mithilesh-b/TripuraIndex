@@ -2,9 +2,17 @@
 
 import {useEffect,useState,type KeyboardEvent} from 'react';
 import Link from 'next/link';
-import {ArrowRight,BriefcaseBusiness,CalendarDays,Flame,GraduationCap,Landmark,Monitor,Users} from 'lucide-react';
+import ArrowRight01Icon from '@hugeicons/core-free-icons/ArrowRight01Icon';
+import BriefcaseBusinessIcon from '@hugeicons/core-free-icons/BriefcaseBusinessIcon';
+import Calendar03Icon from '@hugeicons/core-free-icons/Calendar03Icon';
+import FireIcon from '@hugeicons/core-free-icons/FireIcon';
+import GraduationCapIcon from '@hugeicons/core-free-icons/GraduationCapIcon';
+import LandmarkIcon from '@hugeicons/core-free-icons/LandmarkIcon';
+import LaptopIcon from '@hugeicons/core-free-icons/LaptopIcon';
+import UserMultipleIcon from '@hugeicons/core-free-icons/UserMultipleIcon';
 import {fmtDate} from '@/lib/api';
 import {useRemoteData} from '@/lib/useRemoteData';
+import Icon from '@/components/Icon';
 import {titleFor,type Item,type SectionProps} from './shared';
 import styles from '../home.module.css';
 
@@ -41,7 +49,7 @@ export function JobsPortal({items,lang}:SectionProps<Job>){
     if(next<0)return;event.preventDefault();setSelected(tabs[next][0]);event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('button')[next]?.focus();
   }
   return <section aria-labelledby="home-jobs-title">
-    <div className={styles.portalHeading}><h2 id="home-jobs-title">{bn?'ত্রিপুরায় চাকরি':'Jobs in Tripura'}</h2><Link href="/jobs">{bn?'সব বিজ্ঞপ্তি':'All notices'}<ArrowRight size={15}/></Link></div>
+    <div className={styles.portalHeading}><h2 id="home-jobs-title">{bn?'ত্রিপুরায় চাকরি':'Jobs in Tripura'}</h2><Link href="/jobs">{bn?'সব বিজ্ঞপ্তি':'All notices'}<Icon icon={ArrowRight01Icon} size={14}/></Link></div>
     <div role="tablist" aria-label={bn?'নিয়োগের বিভাগ':'Recruitment sectors'} className={styles.tabs}>{tabs.map(([id,en,bnLabel],index)=><button type="button" key={id} role="tab" id={`home-tab-${id}`} aria-controls="home-jobs-panel" aria-selected={selected===id} tabIndex={selected===id?0:-1} onKeyDown={event=>moveTab(event,index)} onClick={()=>setSelected(id)}>{bn?bnLabel:en}</button>)}</div>
     {selected==='district'&&<div className={styles.districtFilter}>
       <label htmlFor="home-job-district">{bn?'জেলা বাছুন':'Select district'}</label>
@@ -57,23 +65,23 @@ export function JobsPortal({items,lang}:SectionProps<Job>){
       {loading&&<p role="status" className={styles.empty}>{bn?'বিজ্ঞপ্তি লোড হচ্ছে…':'Loading notices…'}</p>}
       {error&&<div role="alert" className={styles.empty}>{bn?'বিজ্ঞপ্তি লোড করা যায়নি।':error} <button type="button" onClick={()=>setRetry(value=>value+1)} className="underline">{bn?'আবার চেষ্টা করুন':'Retry'}</button></div>}
       <div className={styles.jobCards}>{visible.slice(0,4).map(job=>{
-        const Icon=job.categories?.includes('teaching')?GraduationCap:job.job_type==='private'?Monitor:job.categories?.includes('tripura-government')?Landmark:BriefcaseBusiness;
+        const JobIcon=job.categories?.includes('teaching')?GraduationCapIcon:job.job_type==='private'?LaptopIcon:job.categories?.includes('tripura-government')?LandmarkIcon:BriefcaseBusinessIcon;
         const update=['result','admit-card'].includes(job.notice_type||'');
-        return <Link href={`/jobs/${job.slug}`} key={job.id} className={styles.jobCard}><span className={styles.jobIcon}><Icon size={25}/></span><h3>{titleFor(job,lang)}</h3><p>{job.organization|| (bn?'মূল বিজ্ঞপ্তি দেখুন':'See official notice')}</p><div className={styles.jobFacts}>
-          {typeof job.vacancies==='number'&&<span><Users size={14}/>{new Intl.NumberFormat(bn?'bn-IN':'en-IN').format(job.vacancies)} {bn?'পদ':'posts'}</span>}
-          <span><CalendarDays size={14}/>{update?(job.notice_type==='result'?(bn?'ফলাফল':'Result'):(bn?'প্রবেশপত্র':'Admit card')):job.computed_status==='closed'?(bn?'আবেদন বন্ধ':'Applications closed'):job.deadline?`${bn?'শেষ তারিখ:':'Last date:'} ${fmtDate(job.deadline)}`:(bn?'শেষ তারিখ উল্লেখ নেই':'Deadline not specified')}</span>
+        return <Link href={`/jobs/${job.slug}`} key={job.id} className={styles.jobCard}><span className={styles.jobIcon}><Icon icon={JobIcon} size={18}/></span><h3>{titleFor(job,lang)}</h3><p>{job.organization|| (bn?'মূল বিজ্ঞপ্তি দেখুন':'See official notice')}</p><div className={styles.jobFacts}>
+          {typeof job.vacancies==='number'&&<span><Icon icon={UserMultipleIcon} size={13}/>{new Intl.NumberFormat(bn?'bn-IN':'en-IN').format(job.vacancies)} {bn?'পদ':'posts'}</span>}
+          <span><Icon icon={Calendar03Icon} size={13}/>{update?(job.notice_type==='result'?(bn?'ফলাফল':'Result'):(bn?'প্রবেশপত্র':'Admit card')):job.computed_status==='closed'?(bn?'আবেদন বন্ধ':'Applications closed'):job.deadline?`${bn?'শেষ তারিখ:':'Last date:'} ${fmtDate(job.deadline)}`:(bn?'শেষ তারিখ উল্লেখ নেই':'Deadline not specified')}</span>
         </div></Link>;
       })}</div>
       {!visible.length&&!loading&&!error&&<p className={styles.empty}>{bn?'এই বিভাগে কোনো বিজ্ঞপ্তি পাওয়া যায়নি।':'No notices in this selection yet.'}</p>}
     </div>
-    <p className={styles.portalNote}><Link href={`/jobs${query}#job-listings`}>{selected==='updates'?(bn?'ফলাফল দেখুন':'Browse results'):(bn?'সম্পূর্ণ তালিকা দেখুন':'Browse the full list')} <ArrowRight size={13}/></Link>{selected==='updates'&&<> · <Link href="/jobs?category=admit-cards">{bn?'প্রবেশপত্র':'Admit cards'}</Link></>}</p>
+    <p className={styles.portalNote}><Link href={`/jobs${query}#job-listings`}>{selected==='updates'?(bn?'ফলাফল দেখুন':'Browse results'):(bn?'সম্পূর্ণ তালিকা দেখুন':'Browse the full list')} <Icon icon={ArrowRight01Icon} size={12}/></Link>{selected==='updates'&&<> · <Link href="/jobs?category=admit-cards">{bn?'প্রবেশপত্র':'Admit cards'}</Link></>}</p>
   </section>;
 }
 export function JobAlerts({items,lang}:SectionProps<{items:Job[];total:number}>){
   const data=items[0];const bn=lang==='bn';
-  return <section className={`${styles.panel} ${styles.alerts}`} aria-labelledby="job-alerts-title"><h2 id="job-alerts-title" className={styles.alertBadge}><Flame size={18}/>{bn?'চাকরির আপডেট':'Hot job alerts'}</h2>
+  return <section className={`${styles.panel} ${styles.alerts}`} aria-labelledby="job-alerts-title"><h2 id="job-alerts-title" className={styles.alertBadge}><Icon icon={FireIcon} size={15}/>{bn?'চাকরির আপডেট':'Hot job alerts'}</h2>
     <ul className={styles.alertList}>{(data?.items||[]).slice(0,4).map(job=><li key={job.id}><Link href={`/jobs/${job.slug}`}><h3>{titleFor(job,lang)}</h3></Link>{job.deadline&&<p><span>{bn?'আবেদন চলছে':'Apply now'}</span> · {bn?'শেষ তারিখ:':'Last date:'} {fmtDate(job.deadline)}</p>}</li>)}</ul>
     {!data?.items?.length&&<p className={styles.empty}>{bn?'এই মুহূর্তে যাচাইকৃত সক্রিয় আবেদন নেই।':'No verified active applications right now.'}</p>}
-    <Link href="/jobs?active=1" className={styles.alertAction}>{bn?'সক্রিয় বিজ্ঞপ্তি দেখুন':'View active notices'}{typeof data?.total==='number'&&<span>({new Intl.NumberFormat(bn?'bn-IN':'en-IN').format(data.total)})</span>}<ArrowRight size={17}/></Link>
+    <Link href="/jobs?active=1" className={styles.alertAction}>{bn?'সক্রিয় বিজ্ঞপ্তি দেখুন':'View active notices'}{typeof data?.total==='number'&&<span>({new Intl.NumberFormat(bn?'bn-IN':'en-IN').format(data.total)})</span>}<Icon icon={ArrowRight01Icon} size={15}/></Link>
   </section>;
 }

@@ -1,7 +1,8 @@
 import Link from 'next/link';
-import { ArrowRight, ChevronRight } from 'lucide-react';
+import ArrowRight01Icon from '@hugeicons/core-free-icons/ArrowRight01Icon';
 import { fmtDate } from '@/lib/api';
 import { Heading, titleFor, type Item, type SectionProps } from './shared';
+import Icon from '@/components/Icon';
 import { t } from '@/lib/i18n';
 import { JOB_FILTER_CATEGORIES } from '@/lib/job-categories';
 import styles from '../home.module.css';
@@ -38,7 +39,7 @@ export function Jobs({ items: jobs, lang }: SectionProps<Job>) {
                   )}
                 </div>
               </div>
-              <ChevronRight size={17} className="shrink-0 text-[var(--muted)]" aria-hidden />
+              <Icon icon={ArrowRight01Icon} size={16} className="shrink-0 text-[var(--muted)]" />
             </Link>
           </li>
         ))}
@@ -78,7 +79,7 @@ export function Deadlines({ items: deadlines, lang }: SectionProps<Deadline>) {
       <nav aria-label={t(lang, 'jobs')} className={styles.deadlineLinks}>
         {categories.map(([title, href]) => (
           <Link key={href} href={href} className="ui-chip">
-            {title}<ArrowRight size={12} className="text-[var(--accent)]" aria-hidden />
+            {title}<Icon icon={ArrowRight01Icon} size={12} className="text-[var(--accent)]" />
           </Link>
         ))}
       </nav>

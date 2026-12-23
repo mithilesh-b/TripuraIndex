@@ -1,8 +1,8 @@
 'use client';
-import {useEffect,useMemo,useState} from 'react'; import {useRouter} from 'next/navigation'; import {Search,RotateCcw} from 'lucide-react';
+import {useEffect,useMemo,useState} from 'react'; import type {ReactNode} from 'react'; import {useRouter} from 'next/navigation'; import {Search,RotateCcw} from 'lucide-react';
 import { DistrictMapPlaceholder, LoadingRegion } from './Skeleton';
-type Props={selected?:string;lang?:string;compact?:boolean};
-export default function DistrictMap({selected,lang='en',compact=false}:Props){
+type Props={selected?:string;lang?:string;compact?:boolean;searchIcon?:ReactNode;resetIcon?:ReactNode};
+export default function DistrictMap({selected,lang='en',compact=false,searchIcon,resetIcon}:Props){
  const router=useRouter(); const [fc,setFc]=useState<any>(null); const [hover,setHover]=useState<any>(null); const [q,setQ]=useState(''); const [zoom,setZoom]=useState(1);
  const [failed,setFailed]=useState(false);
  useEffect(()=>{
@@ -46,14 +46,14 @@ export default function DistrictMap({selected,lang='en',compact=false}:Props){
  if(!model) return <LoadingRegion label={lang==='bn'?'মানচিত্র লোড হচ্ছে…':'Loading Tripura map…'}><DistrictMapPlaceholder compact={compact} /></LoadingRegion>;
  return <div>
   <div className="flex flex-wrap gap-2 items-center mb-3">
-   <label className="flex items-center gap-2 border rounded-full px-3 py-1.5 bg-white dark:bg-transparent basis-full sm:flex-1 min-w-[180px]"><Search size={16}/><input value={q} onChange={e=>setQ(e.target.value)} placeholder={lang==='bn'?'জেলা খুঁজুন':'Search district'} aria-label="Search district" className="outline-none bg-transparent w-full text-sm"/></label>
+   <label className="flex items-center gap-2 border rounded-full px-3 py-1.5 bg-white dark:bg-transparent basis-full sm:flex-1 min-w-[180px]">{searchIcon ?? <Search size={16}/>}<input value={q} onChange={e=>setQ(e.target.value)} placeholder={lang==='bn'?'জেলা খুঁজুন':'Search district'} aria-label="Search district" className="outline-none bg-transparent w-full text-sm"/></label>
    <button onClick={()=>setZoom(z=>Math.min(2,z+0.4))} className="border rounded-full px-3 py-1.5 text-sm font-semibold" aria-label="Zoom in">+</button>
    <button onClick={()=>setZoom(z=>Math.max(0.6,z-0.4))} className="border rounded-full px-3 py-1.5 text-sm font-semibold" aria-label="Zoom out">−</button>
-   <button onClick={()=>setZoom(1)} className="border rounded-full px-3 py-1.5 text-sm inline-flex items-center gap-1"><RotateCcw size={14}/>{lang==='bn'?'রিসেট':'Reset'}</button>
+   <button onClick={()=>setZoom(1)} className="border rounded-full px-3 py-1.5 text-sm inline-flex items-center gap-1">{resetIcon ?? <RotateCcw size={14}/>}{lang==='bn'?'রিসেট':'Reset'}</button>
   </div>
   {q&&<div className="flex flex-wrap gap-2 mb-3">{model.feats.filter((f:any)=>f.properties.name.toLowerCase().includes(q.toLowerCase())).map((f:any)=><button key={f.properties.slug} onClick={()=>router.push(`/districts/${f.properties.slug}`)} className="border rounded-full px-3 py-1 text-sm hover:border-secondary">{f.properties.name}</button>)}</div>}
-  <div className={compact ? 'mx-auto max-w-[410px] overflow-auto' : 'overflow-auto'}>
-   <svg viewBox={`0 0 ${model.W} ${model.H}`} role="group" aria-label="Interactive map of Tripura districts" className="mx-auto h-auto max-w-none select-none" style={{width: `${zoom*100}%`}}>
+  <div className={compact ? 'district-map-viewport district-map-viewport--compact' : 'district-map-viewport'}>
+   <svg viewBox={`0 0 ${model.W} ${model.H}`} role="group" aria-label="Interactive map of Tripura districts" className="mx-auto block max-w-none select-none" style={{height: `${zoom*100}%`, width: 'auto'}}>
     {model.feats.map((f:any)=>{ const sel=f.properties.slug===selected; const paths=f.paths.map((ring:any[])=>`M${ring.map(([lon,lat]:any)=>`${model.px(lon).toFixed(1)},${model.py(lat).toFixed(1)}`).join(' L')} Z`).join(' ');
      return <g key={f.properties.slug}>
       <path d={paths} tabIndex={0} role="button" aria-label={`${f.properties.name} district`} fill={sel?'var(--accent)':hover===f.properties.slug?'var(--map-hover)':'var(--map-fill)'} stroke="var(--map-stroke)" strokeWidth={sel?2.2:1.2}
@@ -72,7 +72,6 @@ export default function DistrictMap({selected,lang='en',compact=false}:Props){
    </svg>
   </div>
   <div className="flex flex-wrap gap-4 text-xs text-[var(--muted)] mt-2"><span className="inline-flex items-center gap-1"><i className="w-3 h-3 inline-block rounded-sm border" style={{background:'var(--map-fill)',borderColor:'var(--map-stroke)'}}/>{lang==='bn'?'জেলা':'District'}</span><span className="inline-flex items-center gap-1"><i className="w-3 h-3 inline-block rounded-sm" style={{background:'var(--accent)'}}/>{lang==='bn'?'জেলা নির্বাচন':'Selected'}</span><span>{lang==='bn'?'জেলায় ক্লিক করুন বা Tab + Enter ব্যবহার করুন':'Tap a district, or use Tab + Enter'}</span></div>
-  {hover&&<p className="text-sm font-semibold mt-2 text-[var(--accent)]">{model.feats.find((f:any)=>f.properties.slug===hover)?.properties.name} →</p>}
   {!compact&&<p className="text-[11px] text-[var(--muted)] mt-1">Boundaries: udit-001/india-maps-data (Census/LGD-derived), simplified; names normalized to the current 8 districts.</p>}
  </div>
 }

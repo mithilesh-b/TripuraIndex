@@ -1,7 +1,9 @@
 import Link from 'next/link';
-import { ArrowRight, ArrowUpRight } from 'lucide-react';
+import ArrowRight01Icon from '@hugeicons/core-free-icons/ArrowRight01Icon';
+import ArrowUpRight01Icon from '@hugeicons/core-free-icons/ArrowUpRight01Icon';
 import { fmtDate } from '@/lib/api';
 import { t, type Lang } from '@/lib/i18n';
+import Icon from '@/components/Icon';
 import styles from '../home.module.css';
 
 export type Item = {
@@ -35,7 +37,7 @@ export function Heading({ title, href, link }: { title: string; href: string; li
   return (
     <div className={styles.sectionTitle}>
       <h2>{title}</h2>
-      <Link href={href} aria-label={`${link} — ${title}`}>{link}<ArrowRight size={15} aria-hidden /></Link>
+      <Link href={href} aria-label={`${link} – ${title}`}>{link}<Icon icon={ArrowRight01Icon} size={14} /></Link>
     </div>
   );
 }
@@ -48,7 +50,7 @@ export function Byline({ story, lang, lead = false }: { story: Story; lang: Lang
       {story.published_at && <time dateTime={story.published_at}>{fmtDate(story.published_at)}</time>}
       {lead && story.source_url && (
         <a href={story.source_url} target="_blank" rel="noopener" className="inline-flex items-center gap-1 font-medium text-[var(--accent)] hover:underline">
-          {t(lang, 'source')}<ArrowUpRight size={14} aria-hidden />
+          {t(lang, 'source')}<Icon icon={ArrowUpRight01Icon} size={13} />
         </a>
       )}
     </div>
