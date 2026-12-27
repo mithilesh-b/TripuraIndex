@@ -128,7 +128,7 @@ Models are grouped in `app/models/`:
 | Locations | `District`, `DistrictBoundary`, `Locality`, `Category` |
 | Sources | `Source`, `SourceRun` |
 | Accounts | `User`, `PasswordResetToken` (legacy table), `ExternalIdentity`, `AuthAttempt`, `GoogleAuthAttempt`, `FacebookAuthAttempt`, `Bookmark`, `NotificationSub`, `Notification` |
-| News | `News` (`news_articles`), `NewsDistrict`, `TranslationLog`, `Log` |
+| News | `News` (`news_articles`), `NewsImage` (`news_images`, validation metadata + bytes separate from list queries), `NewsDistrict`, `TranslationLog`, `Log` |
 | Jobs | `Job`, `JobDistrict`, `RecruitmentEvent`, `JobUpdate`, `OfficialDocument` |
 | Ads | `Advertiser`, `Ad`, `AdEvent` |
 | Content | `Education`, `Scheme`, `TouristSpot`, `EventItem` |
@@ -152,7 +152,8 @@ Routes live in `app/routes/public.py`, logic in `app/controllers/public.py`.
 | `GET /api/map/explore` | `map_explore` | Map layer data |
 | `GET /api/categories` | `categories` | Categories (optional `kind`) |
 | `GET /api/news` | `news_list` | Filters: `q`, `district`, `category`; pagination `skip`, `limit`; returns `{items, total}` |
-| `GET /api/news-by-slug/{slug}` | `news_one` | Published article + related items; 404 otherwise |
+| `GET /api/news-by-slug/{slug}` | `news_one` | Published article + related items with `has_stored_image` / `image_local_url`; 404 otherwise |
+| `GET /api/news/{slug}/image` | `news_image` | Serves stored validated publisher image bytes with ETag/cache headers; 404 when absent |
 | `GET /api/job-categories` | `recruitment_categories` | Category counts (optionally Redis-cached) |
 | `GET /api/jobs` | `jobs` | Filters: `type`, `district`, `q`, `qualification`, `category`, `active`, `closing`; pagination |
 | `GET /api/jobs-by-slug/{slug}` | `job_one` | Job detail |
@@ -276,10 +277,11 @@ execute(task_id)  (local worker thread OR cloud worker)
   • _process(): fetch page/PDF with robots/size/host policy
       • ETag / Last-Modified / content hash change detection
       • discover() new links → Resource rows + more Tasks
-      • extract() structured facts (news metadata, job notices)
+      • extract() structured facts (news metadata + featured image metadata, job notices)
+      • fetch/validate news image outside write session (bounded Fetcher + Pillow)
       • repository.apply_item(): dedup identity, merge/authority,
-        append revisions, job_updates, calendar events,
-        observations needing review
+        append revisions, store validated NewsImage/status, job_updates,
+        calendar events, observations needing review
   • _finish(): succeeded / retry (backoff up to 5 attempts) / failed / blocked
       │
       ▼

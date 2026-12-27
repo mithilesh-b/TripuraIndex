@@ -115,7 +115,11 @@ export default async function Page({ params }: any) {
   const schemaLanguage = contentLanguage === 'bn' ? 'bn-IN' : 'en-IN';
   const related = n.related || [];
   const photo = getNewsPhoto(n);
-  const hasPhoto = Boolean(photo);
+  const imagePath = n.has_stored_image
+    ? `/api/news-image/${encodeURIComponent(n.slug)}`
+    : photo ? photo.src : null;
+  const hasPhoto = Boolean(imagePath);
+  const absoluteImage = imagePath ? new URL(imagePath, siteUrl).href : null;
   const modified = publicationDate(n.last_checked_at) || published;
   const pageUrl = `${siteUrl}${path}`;
 
@@ -127,7 +131,7 @@ export default async function Page({ params }: any) {
           headline: title, description: summary || title,
           url: pageUrl, mainEntityOfPage: { '@type': 'WebPage', '@id': pageUrl },
           inLanguage: schemaLanguage, datePublished: published, dateModified: modified,
-          ...(photo ? { image: [new URL(photo.src, siteUrl).href] } : {}),
+          ...(absoluteImage ? { image: [absoluteImage] } : {}),
           ...(category ? { articleSection: category } : {}),
           isAccessibleForFree: true,
           author: { '@type': 'Organization', name: 'Tripura Index', url: `${siteUrl}/about` },
@@ -174,7 +178,7 @@ export default async function Page({ params }: any) {
 
         {hasPhoto && (
           <div className={styles.hero}>
-            <NewsPhoto story={{ ...n, slug: undefined }} lang={lang} priority />
+            <NewsPhoto story={n} lang={lang} priority linked={false} />
           </div>
         )}
 
@@ -204,8 +208,8 @@ export default async function Page({ params }: any) {
               {!original && (
                 <p className={styles.sourceNote}>
                   {bn
-                    ? 'মূল প্রকাশকের লিংক দেওয়া হয়েছে। পুরো প্রতিবেদন পড়তে উৎসে যান।'
-                    : 'Read the full report at the linked source. Publisher articles and photographs are not automatically republished here.'}
+                    ? 'মূল প্রকাশকের লিংক দেওয়া হয়েছে। পুরো প্রতিবেদন পড়তে উৎসে যান। প্রকাশকের ছবি উৎসের স্বীকৃতিসহ সংরক্ষণ করা হয়; অন্য ছবি প্রতীকী হিসেবে চিহ্নিত।'
+                    : 'Read the full report at the linked source. Credited publisher photographs are stored locally with attribution; other images are labelled illustrative.'}
                 </p>
               )}
 
@@ -271,8 +275,8 @@ export default async function Page({ params }: any) {
             <div className={styles.policyCard}>
               <p>
                 {bn
-                  ? 'আমরা শুধু মূল উৎসের সঙ্গে যাচাই করা তথ্য প্রকাশ করি এবং প্রতিটি সংবাদে মূল প্রকাশকের লিংক দিই।'
-                  : 'We publish verified summaries and link every story to its original publisher. Photos are labelled when illustrative.'}
+                  ? 'আমরা শুধু মূল উৎসের সঙ্গে যাচাই করা তথ্য প্রকাশ করি এবং প্রতিটি সংবাদে মূল প্রকাশকের লিংক দিই। প্রকাশকের ছবি স্বীকৃতিসহ দেখানো হয়; প্রতীকী ছবি আলাদা করে চিহ্নিত।'
+                  : 'We publish verified summaries and link every story to its original publisher. Publisher photos are credited; illustrative images are labelled.'}
               </p>
               <Link href="/editorial-policy">
                 {bn ? 'আমাদের সম্পাদকীয় নীতি' : 'Read our editorial policy'} <ArrowRight size={13} aria-hidden />

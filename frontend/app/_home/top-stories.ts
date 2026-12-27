@@ -26,7 +26,8 @@ export function topStories(items: Story[], now = Date.now()) {
     if (keys.some(key => seen.has(key))) continue;
     keys.forEach(key => seen.add(key));
     selected.push(story);
-    if (selected.length === 9) break;
+    // Lead (1) + top-10 sidebar.
+    if (selected.length === 11) break;
   }
   return selected;
 }

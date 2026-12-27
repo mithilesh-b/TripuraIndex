@@ -9,10 +9,12 @@ import { pageMetadata } from "@/lib/seo";
 import { t } from "@/lib/i18n";
 import { topStories } from "./_home/top-stories";
 import DiscoverTripura from "./_home/DiscoverTripura";
+import BannerAd, { type BannerAdItem } from "./_home/BannerAd";
 import LazySection from "./_home/LazySection";
-import { LeadStorySkeleton, SidebarSkeleton } from "./_home/HomeSkeletons";
+import { BannerAdSkeleton, LeadStorySkeleton, LatestReportsSkeleton, NationalNewsSkeleton, SidebarSkeleton } from "./_home/HomeSkeletons";
 import JobTrending from "@/components/JobTrending";
 import ContentRefresh from "@/components/ContentRefresh";
+import NewsPhoto from "@/components/NewsPhoto";
 import { Byline, titleFor, type Story } from "./_home/shared";
 import Icon from "@/components/Icon";
 import styles from "./home.module.css";
@@ -61,6 +63,11 @@ async function LeadStory({
   const summary = bn && story.summary_bn ? story.summary_bn : story.summary;
   return (
     <article className={`${styles.panel} ${styles.leadPanel}`}>
+      {story.has_stored_image && (
+        <div className={styles.leadMedia}>
+          <NewsPhoto story={story} lang={lang} priority allowIllustrative={false} />
+        </div>
+      )}
       <div className={styles.leadCopy}>
         <span className={styles.leadKicker}>
           {bn ? "প্রধান খবর" : "The lead story"}
@@ -90,7 +97,7 @@ async function HomeNews({
 }) {
   const data = await news;
   if (!data) return null;
-  const items = data.items.slice(1, 5);
+  const items = data.items.slice(1, 11);
   if (!items.length) return null;
   const bn = lang === "bn";
   return (
@@ -100,7 +107,7 @@ async function HomeNews({
     >
       <div className={styles.sidebarHeading}>
         <h2 id="latest-news-title">
-          {bn ? "গুরুত্বপূর্ণ খবর" : "Top stories"}
+          {bn ? "শীর্ষ খবর" : "Top news"}
         </h2>
         <Link href="/news">
           {bn ? "সব খবর" : "All news"}
@@ -126,6 +133,106 @@ async function HomeNews({
   );
 }
 
+async function NationalNews({
+  news,
+  lang,
+}: {
+  news: Promise<{ items: Story[] } | null>;
+  lang: "en" | "bn";
+}) {
+  const data = await news;
+  const items = data?.items || [];
+  if (!items.length) return null;
+  const bn = lang === "bn";
+  return (
+    <section
+      className={`${styles.panel} ${styles.newsPanel}`}
+      aria-labelledby="national-news-title"
+    >
+      <div className={styles.sidebarHeading}>
+        <h2 id="national-news-title">
+          {bn ? "জাতীয় খবর" : "National news"}
+        </h2>
+        <Link href="/news/national">
+          {bn ? "সব খবর" : "All national"}
+          <Icon icon={ArrowRight01Icon} size={13} aria-hidden />
+        </Link>
+      </div>
+      <ul className={styles.nationalList}>
+        {items.map((story) => (
+          <li key={story.id}>
+            <Link href={`/news/${story.slug}`}>
+              <h3>{titleFor(story, lang)}</h3>
+              <Byline story={story} lang={lang} />
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+async function LatestReports({
+  news,
+  lang,
+}: {
+  news: Promise<{ items: Story[] } | null>;
+  lang: "en" | "bn";
+}) {
+  const data = await news;
+  const items = data?.items || [];
+  if (!items.length) return null;
+  const bn = lang === "bn";
+  return (
+    <section
+      className={`${styles.panel} ${styles.latestReports}`}
+      aria-labelledby="more-news-title"
+    >
+      <div className={styles.sidebarHeading}>
+        <h2 id="more-news-title">
+          {bn ? "সর্বশেষ প্রতিবেদন" : "Latest reports"}
+        </h2>
+        <Link href="/news/local">
+          {bn ? "সব স্থানীয় খবর" : "All local"}
+          <Icon icon={ArrowRight01Icon} size={13} aria-hidden />
+        </Link>
+      </div>
+      <div className={styles.reportList}>
+        {items.map((story) => (
+          <article key={story.id} className={styles.reportCard}>
+            <div className={styles.reportLink}>
+              <div className={styles.reportMedia}>
+                <NewsPhoto story={story} lang={lang} compact />
+              </div>
+              <div className={styles.reportBody}>
+                <p className={styles.reportKicker}>
+                  {(story.category || "local-events").replaceAll("-", " ")}
+                </p>
+                <h3>
+                  <Link href={`/news/${story.slug}`}>{titleFor(story, lang)}</Link>
+                </h3>
+                <Byline story={story} lang={lang} />
+              </div>
+            </div>
+          </article>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+async function BannerAdFeed({
+  ads,
+  lang,
+}: {
+  ads: Promise<BannerAdItem[] | null>;
+  lang: "en" | "bn";
+}) {
+  const items = await ads;
+  if (!items?.length) return null;
+  return <BannerAd items={items} lang={lang} />;
+}
+
 export default function Home() {
   const lang = cookies().get("ti_lang")?.value === "bn" ? "bn" : "en";
   const bn = lang === "bn";
@@ -133,52 +240,95 @@ export default function Home() {
   const news = api("/api/news?limit=60").then((data) =>
     Array.isArray(data?.items) ? { items: topStories(data.items) } : null,
   );
+  // Keep the national panel grounded in the national section and avoid
+  // repeating stories already listed in Top news.
+  const national = Promise.all([
+    news,
+    api("/api/news?section=national&limit=20"),
+  ]).then(([top, data]) => {
+    if (!Array.isArray(data?.items)) return null;
+    const shown = new Set((top?.items || []).map((story) => story.id));
+    return {
+      items: data.items.filter((story: Story) => !shown.has(story.id)).slice(0, 6),
+    };
+  });
+  // Latest reports stay local to Tripura and avoid repeating the lead/Top news.
+  const local = Promise.all([
+    news,
+    api("/api/news?section=local&limit=20"),
+  ]).then(([top, data]) => {
+    if (!Array.isArray(data?.items)) return null;
+    const shown = new Set((top?.items || []).map((story) => story.id));
+    return {
+      items: data.items.filter((story: Story) => !shown.has(story.id)).slice(0, 3),
+    };
+  });
+  const bannerAds = api("/api/advertisements?placement=homepage&limit=6").then(
+    (data) =>
+      Array.isArray(data?.items)
+        ? data.items.filter(
+            (item: BannerAdItem) => Boolean(item?.slug && item?.title),
+          )
+        : null,
+  );
   return (
     <div className={styles.canvas}>
       <div className={`container-x ${styles.home}`}>
-        <ContentRefresh
-          pauseWhile={
-            '#tripura-film[data-view="player"], #tripura-film[data-view="ended"]:focus-within'
-          }
-        />
-        <DiscoverTripura bn={bn} />
-        <div className={styles.dashboard}>
-          <Suspense fallback={<LeadStorySkeleton />}>
-            <LeadStory news={news} lang={lang} />
-          </Suspense>
-          <div className={styles.alertSlot}>
-            <LazySection
-              section="job-alerts"
-              lang={lang}
-              label={bn ? "চাকরির আপডেট" : "Hot job alerts"}
-            />
+        <div className={styles.portalGrid}>
+          <div className={styles.portalCenter}>
+            <DiscoverTripura bn={bn} />
+            <Suspense fallback={<LeadStorySkeleton />}>
+              <LeadStory news={news} lang={lang} />
+            </Suspense>
+            <Suspense fallback={<LatestReportsSkeleton />}>
+              <LatestReports news={local} lang={lang} />
+            </Suspense>
+            <Suspense fallback={<BannerAdSkeleton />}>
+              <BannerAdFeed ads={bannerAds} lang={lang} />
+            </Suspense>
+            <div className={`${styles.panel} ${styles.jobColumn}`}>
+              <LazySection section="jobs" lang={lang} label={t(lang, "jobs")} />
+              <JobTrending
+                lang={lang}
+                className={styles.trendingRow}
+                icons={{
+                  flame: <Icon icon={FireIcon} size={15} />,
+                  zap: <Icon icon={FlashIcon} size={12} />,
+                }}
+              />
+            </div>
           </div>
-          <div className={`${styles.panel} ${styles.jobColumn}`}>
-            <LazySection section="jobs" lang={lang} label={t(lang, "jobs")} />
-            <JobTrending
-              lang={lang}
-              className={styles.trendingRow}
-              icons={{
-                flame: <Icon icon={FireIcon} size={15} />,
-                zap: <Icon icon={FlashIcon} size={12} />,
-              }}
-            />
-          </div>
-          <aside className={styles.sidebar}>
+          <aside className={styles.portalLeft} aria-label={bn ? "শীর্ষ ও জাতীয় খবর" : "Top news and national news"}>
             <Suspense fallback={<SidebarSkeleton />}>
               <HomeNews news={news} lang={lang} />
             </Suspense>
+            <Suspense fallback={<NationalNewsSkeleton />}>
+              <NationalNews news={national} lang={lang} />
+            </Suspense>
+          </aside>
+          <aside
+            className={styles.portalRight}
+            aria-label={bn ? "বিজ্ঞাপন ও চাকরির আপডেট" : "Advertisements and job alerts"}
+          >
+            <div id="advertise" className="scroll-mt-36">
+              <div id="local-offers" className="scroll-mt-36">
+                <LazySection
+                  section="ads"
+                  lang={lang}
+                  label={bn ? "বিজ্ঞাপন" : "Advertisements"}
+                  hideSkeleton
+                />
+              </div>
+            </div>
+            <div className={styles.alertSlot}>
+              <LazySection
+                section="job-alerts"
+                lang={lang}
+                label={bn ? "চাকরির আপডেট" : "Hot job alerts"}
+              />
+            </div>
           </aside>
         </div>
-        <section
-          id="advertise"
-          aria-label={t(lang, "advertise")}
-          className={`${styles.adsWrap} scroll-mt-36`}
-        >
-          <div id="local-offers" className="scroll-mt-36">
-            <LazySection section="ads" lang={lang} label={bn ? "স্পনসর" : "Sponsors"} hideSkeleton />
-          </div>
-        </section>
         <div className={styles.categoriesWrap}>
           <LazySection
             section="job-categories"
@@ -232,8 +382,8 @@ export default function Home() {
         </section>
         <p className={styles.photoNote}>
           {bn
-            ? "খবরের ছবিগুলি প্রতীকী; সংশ্লিষ্ট ঘটনার ছবি নয়।"
-            : "News photos are illustrative and do not depict the reported event."}{" "}
+            ? "প্রকাশকের ছবি মূল উৎসের স্বীকৃতিসহ দেখানো হয়; অন্য ছবিগুলি প্রতীকী এবং ঘটনার ছবি নয়।"
+            : "Publisher photos are credited to the original source; other images are illustrative and do not depict the reported event."}{" "}
           <Link href="/photo-credits">
             {bn ? "ছবির উৎস ও লাইসেন্স" : "Photo credits & licenses"}
           </Link>

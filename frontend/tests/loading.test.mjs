@@ -26,6 +26,7 @@ const checkedScripts = new Set();
 const apiRequests = [];
 let transientReads = 0;
 let homeNews = [];
+let homeAds = [];
 
 async function listen(server) {
   server.listen(0, '127.0.0.1');
@@ -41,7 +42,12 @@ before(async () => {
     const transientFailure = pathname === '/api/news' && url.searchParams.get('q') === 'transient-failure' && transientReads++ === 0;
     let body = pathname === '/api/news' || pathname === '/api/jobs' || pathname === '/api/search' || pathname === '/api/advertisements'
       ? { items: [], total: 0 } : [];
-    if (pathname === '/api/news' && !url.searchParams.has('q')) body = { items: homeNews, total: homeNews.length };
+    if (pathname === '/api/news' && !url.searchParams.has('q')) {
+      const section = url.searchParams.get('section');
+      const items = section ? homeNews.filter(item => item.section === section) : homeNews;
+      body = { items, total: items.length };
+    }
+    if (pathname === '/api/advertisements') body = { items: homeAds, total: homeAds.length };
     if (pathname === '/api/news' && url.searchParams.get('limit') === '30' && !url.searchParams.has('q')) body = { items: [originalStory, sourceStory], total: 2 };
     if (pathname === '/api/sitemap-data') body = {
       news: ['seo-original', 'seo-original', 'seo-source', '../admin'],
@@ -87,6 +93,12 @@ before(async () => {
       {id:'p7',slug:'crime',title:'Police investigate a theft',category:'public-safety'},
       {id:'p8',slug:'training',title:'Training programme for local entrepreneurs',category:'business'},
     ].map(item=>({...item,image_url:'https://publisher.invalid/unlicensed-photo.jpg',image_permission_status:'approved'})),total:8};
+    if (pathname === '/api/news' && url.searchParams.get('q') === 'publisher-photo-fixture') body = {items:[
+      {id:'pub1',slug:'pub-story',title:'Ujjayanta Palace museum opens a new gallery',category:'tourism',publisher:'Jagaran Tripura',source_url:'https://publisher.example/story',has_stored_image:true,image_credit:'Jagaran Tripura',image_alt_text:'Palace gallery'},
+      {id:'pub2',slug:'pub-school',title:'School teachers receive new textbooks',category:'education',publisher:'Jagaran Tripura',source_url:'https://publisher.example/school',has_stored_image:true,image_credit:'Jagaran Tripura'},
+      {id:'pub3',slug:'pub-crime',title:'Police investigate a theft',category:'public-safety',has_stored_image:false,image_url:'https://publisher.invalid/unlicensed-photo.jpg'},
+      {id:'pub4',slug:'pub-rain',title:'Rainfall expected across the district',category:'environment',has_stored_image:false},
+    ],total:4};
     if (pathname === '/api/jobs' && url.searchParams.get('category') === 'private') {
       const skip = Number(url.searchParams.get('skip') || 0);
       body = { items: Array.from({ length: Math.min(20, 25-skip) }, (_, i) => ({ id: String(skip+i), slug: `private-job-${skip+i}`, title: `Private vacancy ${skip+i+1}`, job_type: 'private', notice_type: 'recruitment' })), total: 25 };
@@ -248,8 +260,10 @@ for (const path of ['/districts', '/recruitment-calendar', '/account', '/admin',
 test('job categories and trending shortcuts point to real filters', async () => {
   const page = await readPage('/jobs');
   assert.match(page.html, /Key Recruitment Categories/);
+  const dedicated = { 'tripura-government': '/jobs/tripura-government', 'central-government': '/jobs/central-government', private: '/jobs/tripura-private' };
   for (const id of ['tripura-government', 'central-government', 'police-defence', 'teaching', 'results', 'admit-cards', 'private']) {
-    assert.ok(page.html.includes(`/jobs?category=${id}`), `missing category destination ${id}`);
+    const destination = dedicated[id] ? `href="${dedicated[id]}"` : `/jobs?category=${id}`;
+    assert.ok(page.html.includes(destination), `missing category destination ${id}`);
     assert.ok(page.html.includes(`value="${id}"`), `missing dropdown option ${id}`);
   }
   assert.match(page.html, /Trending recruitment topics/);
@@ -351,13 +365,27 @@ test('login page is OAuth-only with no password form or registration link', asyn
   assert.doesNotMatch(page.html, /type="password"|forgot-password|href="\/register"/);
 });
 
-test('news photos match reviewed subjects and ignore unlicensed publisher image URLs', async () => {
+test('news photos match reviewed subjects and never hotlink raw publisher image metadata', async () => {
   const page=await readPage('/news?q=photo-fixture');
   for(const id of ['tripura','education','environment','health','technology','weather']) assert.ok(page.html.includes(`data-photo-id="${id}"`),id);
   assert.equal([...page.html.matchAll(/data-photo-unavailable="true"/g)].length,2);
   assert.doesNotMatch(page.html,/<img[^>]+src="https:\/\/publisher\.invalid/);
   assert.match(page.html,/Illustrative photo/);
   assert.match(page.html,/\/photo-credits#tripura/);
+});
+
+test('stored publisher images are served locally with credit and missing ones fall back', async () => {
+  const page=await readPage('/news?q=publisher-photo-fixture');
+  assert.match(page.html,/<img[^>]+src="\/api\/news-image\/pub-story"/);
+  assert.match(page.html,/<img[^>]+src="\/api\/news-image\/pub-school"/);
+  assert.match(page.html,/data-publisher-photo="true"/);
+  assert.match(page.html,/Publisher photo/);
+  assert.match(page.html,/Jagaran Tripura/);
+  assert.match(page.html,/Original report/);
+  assert.doesNotMatch(page.html,/<img[^>]+src="https:\/\/publisher\.invalid/);
+  assert.ok(page.html.includes('data-photo-id="weather"'));
+  assert.match(page.html,/Illustrative photo/);
+  assert.equal([...page.html.matchAll(/data-photo-unavailable="true"/g)].length,1);
 });
 
 test('tourism combines credited photographs, an official directory and all eight festival dates', async () => {
@@ -380,12 +408,17 @@ test('tourism combines credited photographs, an official directory and all eight
   assert.equal((html.match(/<img [^>]*alt="[^"]+"/g) || []).length, 10);
 });
 
-test('the homepage introduces Tripura and shows today’s events with the tourism links', async () => {
+test('the homepage introduces Tripura and shows today’s date, weather and events', async () => {
   const { html } = await readPage('/');
   assert.match(html, /<h1 id="discover-tripura-title"[^>]*>Discover Tripura<\/h1>/);
   assert.match(html, /From palace domes to festival lights/);
-  assert.match(html, /href="\/tourism#ujjayanta-palace"/);
-  assert.match(html, /href="\/tourism#tripura-sundari"/);
+  assert.match(html, /href="\/tourism"/);
+  assert.match(html, /id="tripura-weather-title"[^>]*>[^<]*Today in Tripura/);
+  assert.match(html, /<time dateTime="\d{4}-\d{2}-\d{2}"/);
+  assert.match(html, /Date<\/dt>/);
+  assert.match(html, /Temperature<\/dt>/);
+  assert.match(html, /(?:°C|Unavailable)/);
+  assert.doesNotMatch(html, /Places in the film/);
   assert.match(html, /aria-label="Play the 28-second Tripura film"/);
   assert.doesNotMatch(html, /<iframe[^>]*loom\.com/);
   assert.match(html, /id="home-events-title"/);
@@ -441,9 +474,10 @@ test('homepage recruitment filters query the backend and combine updates without
 
 test('homepage ranks recent public safety stories, removes repeats and keeps sidebar text-only', async () => {
   const names = ['Community celebration', 'Tripura flood warning', 'Tripura flood warning!', 'Hospital expansion',
-    'New school', 'আগরতলায় জরুরি সতর্কতা', 'Old evacuation warning', 'Sports fixture'];
+    'New school', 'আগরতলায় জরুরি সতর্কতা', ...Array.from({length: 12}, (_, i) => `Recent report ${i + 1}`),
+    'Old evacuation warning', 'Sports fixture'];
   homeNews = names.map((title, i) => ({id:String(i),slug:'story-'+i,title,publisher:'Local desk',
-    published_at:new Date(Date.now() - (i===6 ? 180 : i)*3600000).toISOString()}));
+    published_at:new Date(Date.now() - (title === 'Old evacuation warning' ? 180 : i)*3600000).toISOString()}));
   try {
     const {html} = await readPage('/');
     assert.match(html, /<h2[^>]*>Tripura flood warning<\/h2>/);
@@ -451,11 +485,85 @@ test('homepage ranks recent public safety stories, removes repeats and keeps sid
     assert.ok(sidebar);
     assert.match(sidebar, /আগরতলায় জরুরি সতর্কতা/);
     assert.doesNotMatch(sidebar, /<img|<figure|photo-unavailable|Tripura flood warning|Old evacuation warning/);
-    assert.equal((sidebar.match(/<li[ >]/g)||[]).length,4);
+    assert.equal((sidebar.match(/<li[ >]/g)||[]).length,10);
     assert.doesNotMatch(html, /href="\/news\/story-2"/);
     assert.doesNotMatch(html, /More from Tripura/);
     assert.doesNotMatch(html, /district-links|District quick links/);
   } finally { homeNews = []; }
+});
+
+test('homepage shows a national news panel below Top news without repeating featured stories', async () => {
+  apiRequests.length = 0;
+  homeNews = Array.from({length: 22}, (_, i) => ({
+    id: `national-${i}`, slug: `national-${i}`, title: `National report ${i}`,
+    section: 'national', publisher: 'National desk', published_at: '2026-12-28T00:00:00.000Z',
+  }));
+  try {
+    const {html} = await readPage('/');
+    const topIndex = html.indexOf('aria-labelledby="latest-news-title"');
+    const nationalIndex = html.indexOf('aria-labelledby="national-news-title"');
+    assert.ok(topIndex >= 0 && nationalIndex > topIndex);
+    const national = html.match(/<section[^>]+aria-labelledby="national-news-title"[^>]*>([\s\S]*?)<\/section>/)?.[1];
+    assert.ok(national);
+    assert.match(national, /National news/);
+    assert.ok(national.includes('href="/news/national"'));
+    assert.equal((national.match(/<li[ >]/g)||[]).length, 6);
+    assert.doesNotMatch(national, /<img|<figure|photo-unavailable/);
+    for (const i of [11, 12, 13, 14, 15, 16]) {
+      assert.ok(national.includes(`href="/news/national-${i}"`), `missing national report ${i}`);
+    }
+    assert.doesNotMatch(national, /href="\/news\/national-1"/);
+    assert.ok(apiRequests.some(url => url.pathname === '/api/news' && url.searchParams.get('section') === 'national'));
+  } finally { homeNews = []; }
+});
+
+test('homepage Latest reports shows local Tripura news only and skips stories already in the top feed', async () => {
+  apiRequests.length = 0;
+  homeNews = Array.from({length: 22}, (_, i) => ({
+    id: `local-${i}`, slug: `local-${i}`,
+    title: i < 16 ? `Local report ${i}` : `National report ${i}`,
+    section: i < 16 ? 'local' : 'national',
+    publisher: 'Local desk', published_at: '2026-12-28T00:00:00.000Z',
+  }));
+  try {
+    const {html} = await readPage('/');
+    const latest = html.match(/<section[^>]+aria-labelledby="more-news-title"[^>]*>([\s\S]*?)<\/section>/)?.[1];
+    assert.ok(latest);
+    assert.ok(latest.includes('href="/news/local"'));
+    assert.equal((latest.match(/<article/g)||[]).length, 3);
+    for (const i of [11, 12, 13]) {
+      assert.ok(latest.includes(`href="/news/local-${i}"`), `missing local report ${i}`);
+    }
+    assert.doesNotMatch(latest, /href="\/news\/local-10"/);
+    assert.doesNotMatch(latest, /National report 16/);
+    assert.ok(apiRequests.some(url => url.pathname === '/api/news' && url.searchParams.get('section') === 'local'));
+  } finally { homeNews = []; }
+});
+
+test('homepage shows a sponsored banner between Latest reports and Jobs in Tripura', async () => {
+  homeNews = Array.from({length: 15}, (_, i) => ({
+    id: `banner-story-${i}`, slug: `banner-story-${i}`, title: `Banner story ${i}`,
+    section: 'local', publisher: 'Local desk', published_at: new Date().toISOString(),
+  }));
+  homeAds = [
+    { id: 'ad-1', slug: 'demo-ad', title: 'Go wireless - demo sponsor banner',
+      business_name: 'Pulse Audio (Demo)', offer: 'Headphones from 11,999', category: 'Retail shops', plan: 'standard' },
+    { id: 'ad-2', slug: 'second-ad', title: 'Second sponsor banner', offer: '20% off', category: 'Retail shops' },
+  ];
+  try {
+    const {html} = await readPage('/');
+    // Streamed Suspense fragments can resolve in any order in raw HTML; the
+    // banner is positioned between these sections in the page layout.
+    assert.match(html, /aria-labelledby="more-news-title"/);
+    assert.match(html, /Loading jobs/);
+    assert.match(html, /id="home-banner-ad-title"/);
+    const banner = html.match(/<section[^>]+aria-labelledby="home-banner-ad-title"[^>]*>([\s\S]*?)<\/section>/)?.[1];
+    assert.ok(banner);
+    assert.match(banner, /Go wireless - demo sponsor banner/);
+    assert.match(banner, /Headphones from/);
+    assert.match(banner, /href="\/advertisements\/demo-ad"/);
+    assert.match(banner, /Sponsored/);
+  } finally { homeNews = []; homeAds = []; }
 });
 
 test('a lead story with an available illustration stays text-only on the homepage', async () => {
@@ -468,6 +576,22 @@ test('a lead story with an available illustration stays text-only on the homepag
     const lead = html.match(/<article[^>]*class="[^"]*leadPanel[^"]*"[^>]*>([\s\S]*?)<\/article>/)?.[1];
     assert.match(lead, /<h2[^>]*>Ujjayanta Palace museum opens a new gallery<\/h2>/);
     assert.doesNotMatch(lead, /<img|<figure/);
+  } finally { homeNews = []; }
+});
+
+test('a lead story with a stored publisher image shows the credited local image', async () => {
+  homeNews = [{
+    id: 'publisher-lead', slug: 'publisher-lead', title: 'Ujjayanta Palace museum opens a new gallery',
+    category: 'tourism', publisher: 'Jagaran Tripura', published_at: new Date().toISOString(),
+    has_stored_image: true, image_credit: 'Jagaran Tripura', source_url: 'https://publisher.example/lead',
+  }];
+  try {
+    const { html } = await readPage('/');
+    const lead = html.match(/<article[^>]*class="[^"]*leadPanel[^"]*"[^>]*>([\s\S]*?)<\/article>/)?.[1];
+    assert.match(lead, /<img[^>]+src="\/api\/news-image\/publisher-lead"/);
+    assert.match(lead, /Publisher photo/);
+    assert.match(lead, /Jagaran Tripura/);
+    assert.match(lead, /Original report/);
   } finally { homeNews = []; }
 });
 

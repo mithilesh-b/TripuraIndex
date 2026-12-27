@@ -20,11 +20,14 @@ PROFILES = (
     dict(domain="tripurajobportal.com", name="Tripura Job Portal", kind="jobs", official=False, adapter="auto", starts=["/", "/feed/"]),
     dict(domain="tripuracareer.in", name="Tripura Career", kind="jobs", official=False, adapter="auto", starts=["/", "/feed/"]),
     dict(domain="jobstripura.com", name="Jobs Tripura", kind="jobs", official=False, adapter="auto", starts=["/", "/feed/"]),
-    dict(domain="tripuratimes.com", name="Tripura Times", kind="news", official=False, adapter="auto", starts=["/"]),
-    dict(domain="tripurachronicle.in", name="Tripura Chronicle", kind="news", official=False, adapter="auto", starts=["/feed/", "/"]),
+    dict(domain="tripuratimes.com", name="Tripura Times", kind="news", official=False, adapter="auto",
+         starts=["/", "/News/Tripura-News-4.html", "/News/Northeast-News-3.html", "/News/National-News-1.html", "/News/International-News-2.html"]),
+    dict(domain="tripurachronicle.in", name="Tripura Chronicle", kind="news", official=False, adapter="auto",
+         starts=["/feed/", "/", "/local-news/", "/national-news/", "/category/top-news/"]),
     dict(domain="tripurainfo.com", name="Tripura Info", kind="news", official=False, adapter="auto", starts=["/"]),
     dict(domain="tripurainfoway.com", name="Tripura Infoway", kind="news", official=False, adapter="auto", starts=["/"]),
-    dict(domain="jagarantripura.com", name="Jagaran Tripura", kind="news", official=False, adapter="auto", starts=["/feed/", "/"]),
+    dict(domain="jagarantripura.com", name="Jagaran Tripura", kind="news", official=False, adapter="auto",
+         starts=["/feed/", "/", "/category/tripura/feed/", "/category/north-east/feed/", "/category/mainslideshow/feed/"]),
 )
 
 OFFICIAL_DOCUMENT_HOSTS = (

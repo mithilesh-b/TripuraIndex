@@ -14,6 +14,7 @@ from ..utils.helpers import (
 from ..utils.job_categories import (
     JOB_CATEGORIES, category_statistics, is_active, job_categories, notice_type,
 )
+from ..utils.news_sections import NEWS_SECTIONS
 
 
 def health(db):
@@ -125,7 +126,7 @@ def district_dashboard(db, slug, category=None, type=None, date_from=None, date_
             "announcements": len(edu) + len(schemes),
             "active_promotions": len(ads),
         },
-        "news": [{**ser(n), "district_slug": slug} for n in news],
+        "news": [{**n, "district_slug": slug} for n in _serialise_news(db, news)],
         "jobs": [{**ser(j), "district_slug": slug, "computed_status": job_status(j)} for j in jobs],
         "education": [ser(e) for e in edu],
         "schemes": [ser(s) for s in schemes],
@@ -167,10 +168,35 @@ def categories(db, kind=None):
     return [ser(c) for c in q.all()]
 
 
-def news_list(db, q=None, district=None, category=None, skip=0, limit=20):
+def _serialise_news(db, items):
+    items = list(items)
+    ids = [n.id for n in items]
+    stored = set()
+    if ids:
+        stored = {news_id for (news_id,) in db.query(M.NewsImage.news_id).filter(
+            M.NewsImage.news_id.in_(ids)
+        ).all()}
+    slugs = {d.id: d.slug for d in db.query(M.District).all()}
+    return [{
+        **ser(n),
+        "district_slug": slugs.get(n.district_id),
+        "has_stored_image": n.id in stored,
+        "image_local_url": f"/api/news/{n.slug}/image" if n.id in stored else None,
+    } for n in items]
+
+
+def news_list(db, q=None, district=None, category=None, skip=0, limit=20, section=None):
     query = db.query(M.News).filter(M.News.status == "published")
     if category:
         query = query.filter(M.News.category == category)
+    if section:
+        slug = str(section).strip().lower()
+        if slug not in NEWS_SECTIONS:
+            raise HTTPException(400, "Unknown news section")
+        if slug == "top":
+            query = query.filter(or_(M.News.is_top == True, M.News.section == "top"))  # noqa: E712
+        else:
+            query = query.filter(M.News.section == slug)
     if district:
         f = in_district(db, "news", M.News, district)
         if f is not None:
@@ -183,9 +209,8 @@ def news_list(db, q=None, district=None, category=None, skip=0, limit=20):
         func.coalesce(M.News.published_at, M.News.created_at).desc(),
         M.News.created_at.desc(), M.News.id.desc(),
     ).offset(skip).limit(limit).all()
-    slugs = {d.id: d.slug for d in db.query(M.District).all()}
     return {
-        "items": [{**ser(n), "district_slug": slugs.get(n.district_id)} for n in items],
+        "items": _serialise_news(db, items),
         "total": query.count(),
     }
 
@@ -194,16 +219,30 @@ def news_one(db, slug):
     n = db.query(M.News).filter_by(slug=slug, status="published").first()
     if not n:
         raise HTTPException(404, "News not found")
+    related_filters = [M.News.category == n.category, M.News.district_id == n.district_id]
+    if n.section:
+        related_filters.append(M.News.section == n.section)
     rel = db.query(M.News).filter(
         M.News.id != n.id, M.News.status == "published",
-        or_(M.News.category == n.category, M.News.district_id == n.district_id),
+        or_(*related_filters),
     ).limit(6).all()
+    serialised = _serialise_news(db, [n, *rel])
     return {
-        **ser(n),
-        "district_slug": dslug(db, n.district_id),
+        **serialised[0],
         "district_slugs": sorted({dslug(db, x) for x in district_ids_for(db, "news", n) if x}),
-        "related": [{**ser(r), "district_slug": dslug(db, r.district_id)} for r in rel],
+        "related": serialised[1:],
     }
+
+
+def news_image(db, slug):
+    row = db.query(
+        M.NewsImage.content_type, M.NewsImage.data, M.NewsImage.sha256,
+    ).join(M.News, M.News.id == M.NewsImage.news_id).filter(
+        M.News.slug == slug, M.News.status == "published",
+    ).first()
+    if not row:
+        return None
+    return bytes(row.data), row.content_type, row.sha256
 
 
 def recruitment_categories(db):
@@ -220,6 +259,8 @@ def recruitment_categories(db):
 
 
 def jobs(db, type=None, district=None, q=None, qualification=None, category=None, active=False, closing=False, skip=0, limit=20):
+    if category == "tripura-private":
+        category = "private"
     if category and category not in JOB_CATEGORIES:
         raise HTTPException(400, "Unknown recruitment category")
     if skip < 0 or limit < 1 or limit > 200:

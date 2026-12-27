@@ -21,12 +21,13 @@ import ContentRefresh from './ContentRefresh';
 import Icon from './Icon';
 import JobCategories from './JobCategories';
 import JobTrending from './JobTrending';
-import { JOB_FILTER_CATEGORIES } from '@/lib/job-categories';
+import { JOB_FILTER_CATEGORIES, JOB_SECTIONS, getJobSection, jobSectionForCategory, type JobSectionId } from '@/lib/job-categories';
 import { t, type Lang } from '@/lib/i18n';
 import { breadcrumbs, collectionPage } from '@/lib/seo';
 import styles from './jobs-listing.module.css';
 
 type Params = Record<string, string | string[] | undefined>;
+type Props = { searchParams?: Params; lockedCategory?: string; sectionId?: JobSectionId; basePath?: string };
 const PAGE_SIZE = 20;
 const officialBoards = {
   'tripura-government': [
@@ -100,11 +101,13 @@ function JobResultCard({ job, lang }: { job: any; lang: Lang }) {
   );
 }
 
-export default async function JobsListing({ searchParams = {} }: { searchParams?: Params }) {
+export default async function JobsListing({ searchParams = {}, lockedCategory, sectionId, basePath = '/jobs' }: Props) {
   const lang = cookies().get('ti_lang')?.value === 'bn' ? 'bn' : 'en';
   const bn = lang === 'bn';
   const value = (key: string) => typeof searchParams[key] === 'string' ? searchParams[key] as string : '';
-  const category = value('category');
+  const category = lockedCategory || value('category');
+  const section = (sectionId ? getJobSection(sectionId) : undefined) || jobSectionForCategory(category);
+  const activeSectionId = section?.id || 'all';
   const boards = category === 'tripura-government' || category === 'central-government' ? officialBoards[category] : null;
   const selected = JOB_FILTER_CATEGORIES.find(item => item.id === category);
   const update = category === 'results' || category === 'admit-cards';
@@ -114,10 +117,12 @@ export default async function JobsListing({ searchParams = {} }: { searchParams?
   const parsedPage = Number(value('page'));
   const page = Number.isSafeInteger(parsedPage) && parsedPage > 0 ? parsedPage : 1;
   const params = new URLSearchParams();
-  for (const key of ['q', 'district', 'category', 'type', 'qualification']) if (value(key)) params.set(key, value(key));
+  for (const key of ['q', 'district', 'type', 'qualification']) if (value(key)) params.set(key, value(key));
+  if (!lockedCategory && value('category')) params.set('category', value('category'));
   if (active) params.set('active', '1');
   if (closing) params.set('closing', '1');
   const query = new URLSearchParams(params);
+  if (lockedCategory && !query.has('category')) query.set('category', lockedCategory);
   query.set('skip', String((page - 1) * PAGE_SIZE));
   query.set('limit', String(PAGE_SIZE));
   const [data, districts, categories] = await Promise.all([
@@ -126,10 +131,13 @@ export default async function JobsListing({ searchParams = {} }: { searchParams?
   const items = data?.items || [];
   const total = data?.total || 0;
   const pages = Math.ceil(total / PAGE_SIZE);
+  const pageHeading = section && section.id !== 'all'
+    ? (bn ? section.titleBn : section.title)
+    : selected ? (bn ? selected.titleBn : selected.title) : (bn ? 'সব বিজ্ঞপ্তি' : 'All notifications');
   function href(changes: Record<string, string | undefined>) {
     const next = new URLSearchParams(params);
     for (const [key, val] of Object.entries(changes)) { if (val) next.set(key, val); else next.delete(key); }
-    return `/jobs${next.size ? `?${next}` : ''}#job-listings`;
+    return `${basePath}${next.size ? `?${next}` : ''}#job-listings`;
   }
   const tabs = [
     { label: bn ? 'সব ধরন' : 'All types', value: '' },
@@ -137,16 +145,27 @@ export default async function JobsListing({ searchParams = {} }: { searchParams?
     { label: bn ? 'বেসরকারি' : 'Private', value: 'private' },
     { label: bn ? 'অ্যাপ্রেন্টিসশিপ' : 'Apprenticeships', value: 'apprenticeship' },
   ];
+  const activeSection = section && section.id !== 'all' ? section : undefined;
+  const mastheadTitle = activeSection
+    ? (bn ? activeSection.titleBn : activeSection.title)
+    : (bn ? 'ত্রিপুরায় চাকরি' : 'Jobs in Tripura');
+  const mastheadSubtitle = activeSection
+    ? (bn ? activeSection.descriptionBn : activeSection.description)
+    : (bn ? 'নিয়োগের ক্ষেত্র অনুযায়ী চাকরি, ফলাফল ও প্রবেশপত্র খুঁজুন। আবেদনের আগে মূল বিজ্ঞপ্তিতে যোগ্যতা, শেষ তারিখ ও ফি যাচাই করুন।' : 'Browse vacancies, results and admit cards by recruitment category. Check eligibility, the deadline and any fees in the original notice before applying.');
   return (
     <div lang={lang} className={styles.shell}>
       <div className={`container-x ${styles.page}`}>
         <ContentRefresh />
-        <JsonLd data={breadcrumbs([{ name: 'Home', path: '/' }, { name: 'Jobs', path: '/jobs' }])} />
+        <JsonLd data={breadcrumbs([
+          { name: 'Home', path: '/' },
+          { name: 'Jobs', path: '/jobs' },
+          ...(activeSection ? [{ name: activeSection.title, path: activeSection.path }] : []),
+        ])} />
         {data && items.length > 0 && (
           <JsonLd data={collectionPage({
-            name: selected ? (bn ? selected.titleBn : selected.title) : 'Tripura Jobs and Recruitment',
-            description: 'Published Tripura recruitment notices, results, admit cards and application deadlines with official source links.',
-            path: `/jobs${params.size ? `?${params}` : ''}`,
+            name: activeSection ? activeSection.title : selected ? (bn ? selected.titleBn : selected.title) : 'Tripura Jobs and Recruitment',
+            description: activeSection ? activeSection.description : 'Published Tripura recruitment notices, results, admit cards and application deadlines with official source links.',
+            path: `${basePath}${params.size ? `?${params}` : ''}`,
             language: bn ? 'bn-IN' : 'en-IN',
             items: items.map((job: any) => ({
               name: bn && job.title_bn ? job.title_bn : job.title,
@@ -155,21 +174,35 @@ export default async function JobsListing({ searchParams = {} }: { searchParams?
             })),
           })} />
         )}
-        <Crumb items={[{ label: bn ? 'হোম' : 'Home', href: '/' }, { label: bn ? 'চাকরি' : 'Jobs' }]} />
+        <Crumb items={[
+          { label: bn ? 'হোম' : 'Home', href: '/' },
+          { label: bn ? 'চাকরি' : 'Jobs', ...(activeSection ? { href: '/jobs' } : {}) },
+          ...(activeSection ? [{ label: bn ? activeSection.shortBn : activeSection.short }] : []),
+        ]} />
         <header className={styles.masthead}>
           <div className={styles.mastheadRow}>
             <div className={styles.mastheadCopy}>
-              <span className={styles.kicker}>{bn ? 'কর্মসংস্থান' : 'Employment'}</span>
-              <h1 className={styles.title}>{bn ? 'ত্রিপুরায় চাকরি' : 'Jobs in Tripura'}</h1>
-              <p className={styles.subtitle}>
-                {bn ? 'নিয়োগের ক্ষেত্র অনুযায়ী চাকরি, ফলাফল ও প্রবেশপত্র খুঁজুন। আবেদনের আগে মূল বিজ্ঞপ্তিতে যোগ্যতা, শেষ তারিখ ও ফি যাচাই করুন।' : 'Browse vacancies, results and admit cards by recruitment category. Check eligibility, the deadline and any fees in the original notice before applying.'}
-              </p>
+              <span className={styles.kicker}>{activeSection ? (bn ? 'চাকরির বিভাগ' : 'Jobs section') : (bn ? 'কর্মসংস্থান' : 'Employment')}</span>
+              <h1 className={styles.title}>{mastheadTitle}</h1>
+              <p className={styles.subtitle}>{mastheadSubtitle}</p>
             </div>
             <Link href="/recruitment-calendar" className={styles.mastheadLink}>
               {bn ? 'নিয়োগ ক্যালেন্ডার' : 'Recruitment calendar'}<Icon icon={Calendar03Icon} size={14} />
             </Link>
           </div>
         </header>
+        <nav aria-label={bn ? 'চাকরির বিভাগ' : 'Jobs sections'} className={styles.sections}>
+          {JOB_SECTIONS.map(item => (
+            <Link
+              key={item.id}
+              href={item.path}
+              aria-current={activeSectionId === item.id ? 'page' : undefined}
+              className={styles.sectionTab}
+            >
+              {bn ? item.shortBn : item.short}
+            </Link>
+          ))}
+        </nav>
         <div className={styles.categoriesWrap}>
           <JobCategories
             counts={categories?.counts}
@@ -183,9 +216,9 @@ export default async function JobsListing({ searchParams = {} }: { searchParams?
         <section id="job-listings" aria-labelledby="job-listings-title" className={styles.listings}>
           <div className={styles.sectionHead}>
             <h2 id="job-listings-title" className={styles.sectionTitle}>
-              {selected ? (bn ? selected.titleBn : selected.title) : (bn ? 'সব বিজ্ঞপ্তি' : 'All notifications')}
+              {activeSection ? pageHeading : selected ? (bn ? selected.titleBn : selected.title) : (bn ? 'সব বিজ্ঞপ্তি' : 'All notifications')}
             </h2>
-            <Link href="/jobs#job-listings" className={styles.sectionLink}>{bn ? 'ফিল্টার মুছুন' : 'Clear filters'}</Link>
+            <Link href={`${basePath}#job-listings`} className={styles.sectionLink}>{bn ? 'ফিল্টার মুছুন' : 'Clear filters'}</Link>
           </div>
           {boards && <nav aria-label={bn ? 'সরকারি নিয়োগ পোর্টাল' : 'Official recruitment portals'} className={styles.boards}>
             <span className={styles.boardsLabel}>{bn ? 'সরকারি পোর্টাল' : 'Official portals'}</span>
@@ -197,10 +230,11 @@ export default async function JobsListing({ searchParams = {} }: { searchParams?
             {tabs.map(tab => <Link key={tab.value} href={href({ type: tab.value })} aria-current={type === tab.value ? 'page' : undefined} className={styles.tab}>{tab.label}</Link>)}
             {!update && <Link href={href({ closing: closing ? '' : '1' })} aria-current={closing ? 'page' : undefined} className={styles.tab}>{bn ? 'শীঘ্রই শেষ' : 'Closing soon'}</Link>}
           </nav>
-          <form key={params.toString()} action="/jobs#job-listings" className={styles.filters} role="search">
+          <form key={params.toString()} action={`${basePath}#job-listings`} className={styles.filters} role="search">
             {type && <input type="hidden" name="type" value={type} />}
             {closing && <input type="hidden" name="closing" value="1" />}
             {value('qualification') && <input type="hidden" name="qualification" value={value('qualification')} />}
+            {!lockedCategory && value('category') && <input type="hidden" name="category" value={value('category')} />}
             <label className={`${styles.field} ${styles.fieldSearch}`}>
               <span className={styles.fieldLabel}>{bn ? 'খুঁজুন' : 'Search notifications'}</span>
               <span className={styles.searchBox}>
@@ -208,13 +242,15 @@ export default async function JobsListing({ searchParams = {} }: { searchParams?
                 <input name="q" defaultValue={value('q')} placeholder={bn ? 'সংস্থা বা পদের নাম…' : 'Organisation or post…'} className={styles.searchInput} />
               </span>
             </label>
-            <label className={`${styles.field} ${styles.fieldCategory}`}>
-              <span className={styles.fieldLabel}>{bn ? 'বিভাগ' : 'Category'}</span>
-              <select name="category" defaultValue={category} className={styles.select}>
-                <option value="">{bn ? 'সব বিভাগ' : 'All Categories'}</option>
-                {JOB_FILTER_CATEGORIES.map(item => <option key={item.id} value={item.id}>{bn ? item.titleBn : item.option}</option>)}
-              </select>
-            </label>
+            {!lockedCategory && (
+              <label className={`${styles.field} ${styles.fieldCategory}`}>
+                <span className={styles.fieldLabel}>{bn ? 'বিভাগ' : 'Category'}</span>
+                <select name="category" defaultValue={category} className={styles.select}>
+                  <option value="">{bn ? 'সব বিভাগ' : 'All Categories'}</option>
+                  {JOB_FILTER_CATEGORIES.map(item => <option key={item.id} value={item.id}>{bn ? item.titleBn : item.option}</option>)}
+                </select>
+              </label>
+            )}
             <label className={`${styles.field} ${styles.fieldDistrict}`}>
               <span className={styles.fieldLabel}>{bn ? 'জেলা' : 'District'}</span>
               <select name="district" defaultValue={value('district')} className={styles.select}>

@@ -22,8 +22,8 @@ export default function AboutPage() {
     {
       heading: bn ? 'তথ্য যাচাই ও উৎস' : 'Verification and sources',
       body: bn
-        ? 'সংবাদ শুধু শিরোনাম, তারিখ, প্রকাশক ও মূল লিংক হিসেবে সংরক্ষণ করা হয়; পুরো প্রতিবেদন বা ছবি স্বয়ংক্রিয়ভাবে কপি করা হয় না। চাকরির তথ্যে অফিসিয়াল বিজ্ঞপ্তি ও পিডিএফ অগ্রাধিকার পায়। বিজ্ঞপ্তিতে না থাকা তথ্য "অফিসিয়াল বিজ্ঞপ্তিতে উল্লেখ নেই" হিসেবে দেখানো হয়; কোনো মান অনুমান করা হয় না।'
-        : 'News is stored as headline, date, publisher attribution and a link to the original report; full articles and publisher photos are not automatically republished. Recruitment facts prioritise official notices and PDFs. Missing fields are displayed as "Not specified in official notification" — values are never invented.',
+        ? 'সংবাদ শিরোনাম, তারিখ, প্রকাশক, মূল লিংক এবং যাচাইকৃত প্রকাশক-ছবি স্বীকৃতিসহ সংরক্ষণ করা হয়; পুরো প্রতিবেদনের লেখা কপি করা হয় না। চাকরির তথ্যে অফিসিয়াল বিজ্ঞপ্তি ও পিডিএফ অগ্রাধিকার পায়। বিজ্ঞপ্তিতে না থাকা তথ্য "অফিসিয়াল বিজ্ঞপ্তিতে উল্লেখ নেই" হিসেবে দেখানো হয়; কোনো মান অনুমান করা হয় না।'
+        : 'News stores the headline, date, publisher attribution, a link to the original report and, when available, a validated featured publisher photo with credit; full article text is not copied. Recruitment facts prioritise official notices and PDFs. Missing fields are displayed as "Not specified in official notification" — values are never invented.',
     },
     {
       heading: bn ? 'স্বচ্ছতা' : 'Transparency',

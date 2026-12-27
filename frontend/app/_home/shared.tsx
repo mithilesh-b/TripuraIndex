@@ -19,7 +19,12 @@ export type Story = Item & {
   district_slug?: string;
   category?: string;
   image_url?: string;
+  image_credit?: string;
+  image_source?: string;
   image_alt_text?: string;
+  image_status?: string;
+  has_stored_image?: boolean;
+  image_local_url?: string;
   summary?: string;
   summary_bn?: string;
   source_url?: string;

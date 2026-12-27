@@ -14,6 +14,7 @@ from .fetcher import Fetcher, FetchError, PolicyBlocked, host_allowed, render_pu
 from .identity import canonical_url, fingerprint
 from .parsers import discover, extract, ParseError, ListingPage, is_official, article_url_allowed
 from .repository import write_session, utcnow, aware, assert_owner, apply_item, IdentityConflict, StaleWorker, MODELS
+from ..utils.news_images import fetch_validated_image
 
 
 class RetryTask(Exception):
@@ -243,6 +244,23 @@ class IngestionService:
                     resource.next_check_at = utcnow()+dt.timedelta(hours=24)
         return {"id": claim["id"], "state": state, **(metrics or {}), **({"error": error} if error else {})}
 
+    def _image_is_stored(self, payload):
+        """Avoid re-downloading unchanged article images on routine rechecks."""
+        image_url = payload.get("image_url")
+        urls = {value for value in (payload.get("source_url"), payload.get("canonical_url")) if value}
+        if not image_url or not urls:
+            return False
+        try:
+            with self.sessions() as db:
+                record = db.query(M.News).filter(M.News.source_url.in_(urls)).first()
+                if record is None:
+                    record = db.query(M.News).filter(M.News.canonical_url.in_(urls)).first()
+                if record is None or record.image_url != image_url:
+                    return False
+                return db.get(M.NewsImage, record.id) is not None
+        except Exception:
+            return False
+
     def _process(self, claim):
         settings, snapshot = claim["settings"], claim["resource"]
         fetcher = self.fetcher_factory(self.allowed_hosts(settings))
@@ -314,11 +332,14 @@ class IngestionService:
                     if re.search(r"recruitment rules|cancellation|departmental exam|programme of|tentative schedule|introduce.*system", payload["title"], re.I):
                         payload["review_required"] = True
                         payload["evidence"]["review_note"] = "Administrative/examination notice; review before presenting as a vacancy"
+            image = None
+            if payload and payload.get("kind") == "news" and payload.get("image_url") and not self._image_is_stored(payload):
+                image = fetch_validated_image(fetcher, payload["image_url"])
             with write_session(self.sessions) as db:
                 assert_owner(db, claim["id"], claim["owner"])
                 source = db.get(M.Source, claim["source"]["id"])
                 resource = db.get(I.Resource, snapshot["id"])
-                metrics = apply_item(db, source, resource, payload, document=document) if payload else {}
+                metrics = apply_item(db, source, resource, payload, document=document, image=image) if payload else {}
                 found, queued = 0, 0
                 depth = (resource.hints or {}).get("depth", 0)
                 # Discover unseen records before spending a scan's budget on old links.
@@ -336,7 +357,13 @@ class IngestionService:
                 valid.sort(key=lambda entry: entry[0] in known)
                 due = []
                 for _, candidate in valid[:settings.get("max_items", 40)]:
-                    child = self.resource(db, source.id, candidate["url"], role=candidate.get("role", "item"), title=candidate.get("title", ""), hints={"kind": candidate.get("kind", source.kind), "published_at": candidate.get("published_at"), "depth": depth+1}, known=known)
+                    hints = {
+                        "kind": candidate.get("kind", source.kind),
+                        "published_at": candidate.get("published_at"),
+                        "section_labels": candidate.get("section_labels"),
+                        "depth": depth+1,
+                    }
+                    child = self.resource(db, source.id, candidate["url"], role=candidate.get("role", "item"), title=candidate.get("title", ""), hints=hints, known=known)
                     found += 1
                     if child.id == resource.id:
                         continue

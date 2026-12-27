@@ -16,6 +16,8 @@ from .identity import canonical_url, fingerprint
 from .catalog import PROFILES
 from ..utils.ai import classify_category, classify_district
 from ..utils.job_categories import notice_type
+from ..utils.news_images import extract_article_image
+from ..utils.news_sections import extract_news_section
 
 JOB_WORDS = re.compile(r"recruit|vacanc|advertisement|notification|tpsc|jrbt|trbt|result|answer.?key|merit|admit|hall.?ticket|call.?letter|walk.?in|job.?fair|নিয়োগ|চাকরি|শূন্যপদ|ফলাফল|প্রবেশপত্র", re.I)
 SKIP_PATH = re.compile(r"/(?:category|tag|author|login|register|privacy|terms|contact|about|search|wp-admin|wp-login)(?:/|\.|$)", re.I)
@@ -218,7 +220,19 @@ def discover(body, url, kind):
         for entry in feed.entries[:200]:
             if entry.get("link") and clean(entry.get("title")):
                 try:
-                    candidates.append(dict(url=canonical_url(entry.link, url), title=clean(entry.title), kind=kind, published_at=published_value(entry.get("published") or entry.get("updated"))))
+                    labels = []
+                    for tag in entry.get("tags") or []:
+                        if isinstance(tag, dict):
+                            label = tag.get("term") or tag.get("label")
+                        else:
+                            label = getattr(tag, "term", None) or getattr(tag, "label", None)
+                        if label and clean(label):
+                            labels.append(clean(label)[:120])
+                    candidates.append(dict(
+                        url=canonical_url(entry.link, url), title=clean(entry.title), kind=kind,
+                        published_at=published_value(entry.get("published") or entry.get("updated")),
+                        section_labels=list(dict.fromkeys(labels))[:12] or None,
+                    ))
                 except ValueError:
                     continue
         return candidates
@@ -371,6 +385,7 @@ def extract(response, config, *, title_hint="", hints=None):
         canonical = url
     else:
         soup = BeautifulSoup(response.body, "html.parser")
+        image_meta = extract_article_image(soup, url) if kind == "news" else None
         title = html_title(soup, title_hint)
         if drdo:
             # DRDO's H1 is its organisation name. The document title identifies the post.
@@ -409,7 +424,22 @@ def extract(response, config, *, title_hint="", hints=None):
                    publisher=settings.get("name", "Source"))
     if kind == "news":
         payload["category"] = classify_category(title)
-        # Publisher article prose and photographs are deliberately not persisted.
+        section, is_top, publisher_section = extract_news_section(
+            soup, url, (hints or {}).get("section_labels"),
+        )
+        if section:
+            payload["section"] = section
+        if is_top:
+            payload["is_top"] = True
+        if publisher_section:
+            payload["publisher_section"] = publisher_section
+        if image_meta:
+            payload["image_url"] = image_meta["image_url"]
+            payload["image_source"] = image_meta["image_source"]
+            payload["image_alt_text"] = image_meta.get("image_alt_text") or title
+            payload["image_credit"] = payload.get("publisher") or settings.get("name") or "Publisher"
+        # Publisher article prose remains omitted; only the featured image
+        # metadata is carried for bounded storage and credited display.
         return payload, links, None
     fields, evidence = extract_fields(text)
     if drdo:

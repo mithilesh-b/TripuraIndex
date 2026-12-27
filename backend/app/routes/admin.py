@@ -54,7 +54,7 @@ def make_router(ingestion, inngest_integration):
 
     @router.post("/api/admin/backfill-images")
     def backfill_images(limit: int = 20, u=Depends(admin_user), db: Session = Depends(get_db)):
-        return admin.backfill_images(limit)
+        return admin.backfill_images(db, limit)
 
     @router.get("/api/admin/moderation")
     def moderation(u=Depends(admin_user), db: Session = Depends(get_db)):

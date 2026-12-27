@@ -5,8 +5,9 @@ const licenses: Record<string, string> = {
   'CC BY-SA 4.0': 'https://creativecommons.org/licenses/by-sa/4.0/',
 };
 
-// Only this checked-in, reviewed library is eligible. A publisher's image_url
-// or a database permission flag is never enough to authorize republication.
+// Only this checked-in, reviewed library is eligible here. Publisher photos are
+// handled separately, and only after validated bytes have been stored locally;
+// a raw image_url or database permission flag is never enough to hotlink one.
 export const newsPhotos = library.filter(photo =>
   Object.hasOwn(licenses, photo.license) &&
   photo.licenseUrl.replace(/\/deed\.[a-z_-]+$/, '').replace(/\/$/, '') === licenses[photo.license].replace(/\/$/, '') &&

@@ -5,6 +5,11 @@ from sqlalchemy import text
 from .. import models as M
 from ..utils.collectors import slugify
 from ..utils.job_categories import notice_type
+from ..utils.news_images import (
+    IMAGE_PERMISSION_FAILED, IMAGE_PERMISSION_NOT_REQUESTED, IMAGE_PERMISSION_STORED,
+    IMAGE_STATUS_FAILED, IMAGE_STATUS_STORED, IMAGE_STATUS_UNAVAILABLE,
+    store_news_image,
+)
 from . import models as I
 from .identity import canonical_url, fingerprint, identities, semantic_payload, url_identity
 from .parsers import is_official
@@ -121,7 +126,44 @@ def _calendar(db, record, old_deadline):
         event.source_url = record.notification_url or record.apply_url
 
 
-def apply_item(db, source, resource, incoming, *, document=None):
+def _apply_news_image(db, record, merged, image):
+    """Persist publisher image metadata and, when supplied, validated bytes."""
+    image_url = merged.get("image_url")
+    existing = db.get(M.NewsImage, record.id)
+    if not image_url and existing is not None:
+        # Backfilled or previously stored bytes remain valid when a later
+        # parse does not repeat the metadata (for example an older item payload).
+        record.image_status = IMAGE_STATUS_STORED
+        record.image_permission_status = IMAGE_PERMISSION_STORED
+        return
+    record.image_url = image_url
+    record.image_source = merged.get("image_source")
+    record.image_alt_text = merged.get("image_alt_text")
+    record.image_credit = merged.get("image_credit") or record.publisher
+    if image:
+        store_news_image(db, record, {**image, "source_url": image_url})
+        record.image_status = IMAGE_STATUS_STORED
+        record.image_permission_status = IMAGE_PERMISSION_STORED
+        return
+    if image_url and existing is not None and (not existing.source_url or existing.source_url == image_url):
+        record.image_status = IMAGE_STATUS_STORED
+        record.image_permission_status = IMAGE_PERMISSION_STORED
+        return
+    if image_url:
+        if existing is not None:
+            db.delete(existing)
+            db.flush()
+        record.image_status = IMAGE_STATUS_FAILED
+        record.image_permission_status = IMAGE_PERMISSION_FAILED
+    else:
+        if existing is not None:
+            db.delete(existing)
+            db.flush()
+        record.image_status = IMAGE_STATUS_UNAVAILABLE
+        record.image_permission_status = IMAGE_PERMISSION_NOT_REQUESTED
+
+
+def apply_item(db, source, resource, incoming, *, document=None, image=None):
     payload = dict(incoming)
     kind = payload["kind"]
     if kind not in MODELS:
@@ -199,6 +241,7 @@ def apply_item(db, source, resource, incoming, *, document=None):
     if item.fingerprint == digest:
         if kind == "news":
             record.last_checked_at = utcnow()
+            _apply_news_image(db, record, merged, image)
         if kind == "job" and payload.get("verified_official"):
             record.last_verified_at = utcnow()
         return {"created": 0, "updated": 0, "unchanged": 1, "item_id": item.id}
@@ -215,11 +258,17 @@ def apply_item(db, source, resource, incoming, *, document=None):
         record.canonical_url = merged["canonical_url"]
         record.publisher = merged.get("publisher") or source.name
         record.category = merged.get("category") or "local-events"
+        if merged.get("section"):
+            record.section = merged["section"]
+        if merged.get("publisher_section"):
+            record.publisher_section = merged["publisher_section"]
+        if merged.get("is_top"):
+            record.is_top = True
         record.published_at = _published(merged.get("published_at"))
         record.last_checked_at = utcnow()
         record.source_id = source.id
         record.confidence = 0.9
-        record.image_permission_status = "metadata_only_link"
+        _apply_news_image(db, record, merged, image)
     elif kind == "job":
         for field in JOB_FIELDS:
             if merged.get(field) is not None:

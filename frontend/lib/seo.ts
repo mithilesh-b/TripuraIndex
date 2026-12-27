@@ -2,7 +2,10 @@ import type { Metadata } from 'next';
 import { siteUrl } from './api';
 
 export const publicPages = [
-  '/', '/about', '/contact', '/faq', '/news', '/jobs', '/jobs/government', '/jobs/private', '/jobs/apprenticeships',
+  '/', '/about', '/contact', '/faq',
+  '/news', '/news/local', '/news/north-east', '/news/national', '/news/top',
+  '/jobs', '/jobs/tripura-government', '/jobs/tripura-private', '/jobs/central-government',
+  '/jobs/government', '/jobs/private', '/jobs/apprenticeships',
   '/recruitment-calendar', '/districts', '/tourism', '/explore-tripura', '/education',
   '/schemes', '/advertisements', '/advertise', '/editorial-policy', '/photo-credits',
 ] as const;

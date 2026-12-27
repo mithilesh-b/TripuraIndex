@@ -1,5 +1,6 @@
 """Public read endpoints for districts, news, jobs, ads and search."""
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.responses import Response
 from sqlalchemy.orm import Session
 
 from ..controllers import public
@@ -46,15 +47,33 @@ def categories(kind: str = None, db: Session = Depends(get_db)):
 @router.get("/api/news")
 def news_list(
     q: str = None, district: str = None, category: str = None,
+    section: str = None,
     skip: int = 0, limit: int = 20,
     db: Session = Depends(get_db),
 ):
-    return public.news_list(db, q, district, category, skip, limit)
+    return public.news_list(db, q, district, category, skip, limit, section)
 
 
 @router.get("/api/news-by-slug/{slug}")
 def news_one(slug: str, db: Session = Depends(get_db)):
     return public.news_one(db, slug)
+
+
+@router.get("/api/news/{slug}/image")
+def news_image(slug: str, request: Request, db: Session = Depends(get_db)):
+    result = public.news_image(db, slug)
+    if not result:
+        raise HTTPException(404, "Image not found")
+    data, content_type, sha256 = result
+    etag = f'"{sha256}"'
+    headers = {
+        "Cache-Control": "public, max-age=86400, stale-while-revalidate=604800",
+        "ETag": etag,
+        "X-Content-Type-Options": "nosniff",
+    }
+    if request.headers.get("if-none-match") in (etag, sha256):
+        return Response(status_code=304, headers=headers)
+    return Response(content=data, media_type=content_type, headers=headers)
 
 
 @router.get("/api/job-categories")

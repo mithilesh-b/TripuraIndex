@@ -43,6 +43,8 @@ def _add_columns():
     wanted = {
         "districts": ["official_website VARCHAR", "updated_at DATETIME"],
         "news_articles": [
+            "section VARCHAR", "publisher_section VARCHAR",
+            "is_top BOOLEAN DEFAULT FALSE",
             "image_source VARCHAR", "image_alt_text VARCHAR",
             "image_status VARCHAR DEFAULT 'missing'",
             "image_permission_status VARCHAR DEFAULT 'metadata_only_link'",
@@ -70,6 +72,10 @@ def _add_columns():
                         c.execute(text(f"ALTER TABLE {tbl} ADD COLUMN {col}"))
                     except Exception:
                         pass
+        try:
+            c.execute(text("CREATE INDEX IF NOT EXISTS ix_news_articles_section ON news_articles (section)"))
+        except Exception:
+            pass
         # Restaurant module removed per product decision (v2): drop its tables/caches if present
         for t in ["businesses", "menu_items", "business_claims"]:
             try:

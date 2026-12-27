@@ -40,10 +40,10 @@ function SponsorCard({ ad, bn }: { ad: any; bn: boolean }) {
               alt={`${ad.business_name ? `${ad.business_name}: ` : ""}${title}`}
               className={styles.sponsorImage}
             />
-            <span className={styles.sponsorBadge}>
+            {/* <span className={styles.sponsorBadge}>
               <BadgeCheck size={12} aria-hidden />
               {badge}
-            </span>
+            </span> */}
           </div>
         )}
         <div className={styles.sponsorBody}>
@@ -55,13 +55,13 @@ function SponsorCard({ ad, bn }: { ad: any; bn: boolean }) {
               {badge}
             </span>
           )}
-          {ad.business_name && (
+          {/* {ad.business_name && (
             <p className={styles.sponsorBusiness}>{ad.business_name}</p>
           )}
           <h3 className={styles.sponsorTitle}>{title}</h3>
           {ad.description && (
             <p className={styles.sponsorDesc}>{ad.description}</p>
-          )}
+          )} */}
           <div className={styles.sponsorFoot}>
             <span>
               {ad.category || (bn ? "স্থানীয় প্রতিষ্ঠান" : "Local business")}
@@ -118,28 +118,28 @@ export default function Advertising({ items, lang }: SectionProps<Item>) {
 
   return (
     <section
-      aria-labelledby="home-sponsors-title"
+      aria-labelledby="home-advertisements-title"
       aria-roledescription="carousel"
-      aria-label={bn ? "আমাদের স্পনসর" : "Our sponsors"}
+      aria-label={bn ? "বিজ্ঞাপন" : "Advertisements"}
       className={styles.sponsors}
     >
       <header className={styles.sponsorsHead}>
         <div className={styles.sponsorsHeadCopy}>
           <p className={styles.sponsorsEyebrow}>
-            {bn ? "স্পনসর ও সহযোগী" : "Sponsors & partners"}
+            {bn ? "পেইড প্লেসমেন্ট" : "Paid placements"}
           </p>
-          <h2 id="home-sponsors-title" className={styles.sponsorsTitle}>
-            {bn ? "আমাদের স্পনসর" : "Our sponsors"}
+          <h2 id="home-advertisements-title" className={styles.sponsorsTitle}>
+            {bn ? "বিজ্ঞাপন" : "Advertisements"}
           </h2>
-          <p className={styles.sponsorsSubtitle}>
+          {/* <p className={styles.sponsorsSubtitle}>
             {bn
-              ? "পেইড হোমপেজ প্লেসমেন্টের মাধ্যমে ত্রিপুরা ইনডেক্সকে সহযোগিতা করা স্থানীয় প্রতিষ্ঠান।"
-              : "Local businesses supporting Tripura Index through paid homepage placements."}
-          </p>
+              ? "যাচাই করা স্থানীয় প্রতিষ্ঠানের পেইড হোমপেজ বিজ্ঞাপন।"
+              : "Paid homepage placements from reviewed local businesses."}
+          </p> */}
         </div>
-        <div className={styles.sponsorsActions}>
+        {/* <div className={styles.sponsorsActions}>
           <Link href="/advertise" className={styles.sponsorsCta}>
-            {bn ? "স্পনসর হোন" : "Become a sponsor"}{" "}
+            {bn ? "এখানে বিজ্ঞাপন দিন" : "Advertise here"}{" "}
             <ArrowRight size={15} aria-hidden />
           </Link>
           {scrollable && (
@@ -162,7 +162,7 @@ export default function Advertising({ items, lang }: SectionProps<Item>) {
               </button>
             </div>
           )}
-        </div>
+        </div> */}
       </header>
 
       <div className={styles.sponsorViewport} ref={emblaRef}>
@@ -196,17 +196,15 @@ export default function Advertising({ items, lang }: SectionProps<Item>) {
                 type="button"
                 className={`${styles.sponsorDot} ${selectedIndex === index ? styles.sponsorDotActive : ""}`}
                 onClick={() => emblaApi?.scrollTo(index)}
-                aria-label={bn ? `স্পনসর ${index + 1}` : `Sponsor ${index + 1}`}
+                aria-label={
+                  bn ? `বিজ্ঞাপন ${index + 1}` : `Advertisement ${index + 1}`
+                }
                 aria-current={selectedIndex === index ? "true" : undefined}
               />
             ))}
           </div>
         )}
-        <p className={styles.sponsorsNote}>
-          {bn
-            ? "স্পনসরশিপ একটি পেইড বিজ্ঞাপন এবং স্পষ্টভাবে চিহ্নিত। এটি সম্পাদকীয় মতামত নয়; প্রকাশের আগে প্রতিটি স্পনসর যাচাই করা হয়।"
-            : "Sponsorships are paid placements, clearly labelled as sponsored, and do not imply editorial endorsement. Every sponsor is reviewed before publishing."}
-        </p>
+
       </div>
     </section>
   );

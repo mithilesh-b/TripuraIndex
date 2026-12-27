@@ -3,9 +3,12 @@ import datetime
 import os
 
 from fastapi import HTTPException
-from sqlalchemy import func, or_
+from sqlalchemy import case, func, or_
+from bs4 import BeautifulSoup
 
 from .. import models as M
+from ..ingestion import models as I
+from ..ingestion.fetcher import Fetcher
 from ..utils.cache import cache
 from ..utils.collectors import (
     materialize_calendar, safe_public_url, slugify, sync_calendar_all,
@@ -13,6 +16,11 @@ from ..utils.collectors import (
 )
 from ..utils.helpers import published_notices, ser
 from ..utils.job_categories import JOB_CATEGORIES, notice_type
+from ..utils.news_images import (
+    IMAGE_PERMISSION_FAILED, IMAGE_PERMISSION_NOT_REQUESTED, IMAGE_PERMISSION_STORED,
+    IMAGE_STATUS_FAILED, IMAGE_STATUS_STORED, IMAGE_STATUS_UNAVAILABLE,
+    extract_article_image, fetch_validated_image, store_news_image,
+)
 
 
 def overview(db):
@@ -106,8 +114,106 @@ def sync_cal(db):
     return sync_calendar_all(db)
 
 
-def backfill_images(limit=20):
-    raise HTTPException(403, "Automatic publisher image reuse is disabled. Upload only images with documented permission.")
+def _allowed_hosts_for_news(db, record):
+    from urllib.parse import urlsplit
+    hosts = []
+    for value in (record.source_url,):
+        host = (urlsplit(value or "").hostname or "").lower().rstrip(".")
+        if host:
+            domain = host.removeprefix("www.")
+            hosts.extend([host, domain, "www." + domain, "*." + domain])
+    if record.source_id:
+        source = db.get(M.Source, record.source_id)
+        config = db.get(I.SourceConfig, record.source_id)
+        if source and source.url:
+            host = (urlsplit(source.url).hostname or "").lower().rstrip(".").removeprefix("www.")
+            if host:
+                hosts.extend([host, "www." + host, "*." + host])
+        if config and isinstance(config.settings, dict):
+            hosts.extend(config.settings.get("extra_hosts") or [])
+    return list(dict.fromkeys(host for host in hosts if host))
+
+
+def backfill_images(db, limit=20):
+    """Fetch featured publisher images for published stories and store validated bytes."""
+    limit = max(1, min(int(limit or 20), 100))
+    query = db.query(M.News).outerjoin(
+        M.NewsImage, M.NewsImage.news_id == M.News.id,
+    ).filter(
+        M.News.status == "published",
+        M.NewsImage.news_id == None,
+        or_(M.News.image_status == None, M.News.image_status == "missing"),
+    )
+    priority = case((M.News.publisher.ilike("%jagaran%"), 0), else_=1)
+    targets = query.order_by(
+        priority,
+        func.coalesce(M.News.published_at, M.News.created_at).desc(),
+        M.News.id.desc(),
+    ).limit(limit).all()
+    stats = {"processed": 0, "stored": 0, "failed": 0, "skipped": 0}
+    for record in targets:
+        stats["processed"] += 1
+        fetcher = Fetcher(_allowed_hosts_for_news(db, record))
+        try:
+            image_url = record.image_url
+            if not image_url:
+                response = None
+                try:
+                    response = fetcher.get(record.source_url)
+                except Exception:
+                    response = None
+                if response is None or response.status not in (200, 404, 410):
+                    record.image_status = IMAGE_STATUS_FAILED
+                    record.image_permission_status = IMAGE_PERMISSION_FAILED
+                    db.commit()
+                    stats["failed"] += 1
+                    continue
+                if response.status in (404, 410):
+                    record.image_status = IMAGE_STATUS_UNAVAILABLE
+                    record.image_permission_status = IMAGE_PERMISSION_NOT_REQUESTED
+                    db.commit()
+                    stats["skipped"] += 1
+                    continue
+                soup = BeautifulSoup(response.body, "html.parser")
+                meta = extract_article_image(soup, response.url)
+                if not meta:
+                    record.image_status = IMAGE_STATUS_UNAVAILABLE
+                    record.image_permission_status = IMAGE_PERMISSION_NOT_REQUESTED
+                    db.commit()
+                    stats["skipped"] += 1
+                    continue
+                image_url = meta["image_url"]
+                record.image_url = image_url
+                record.image_source = meta.get("image_source")
+                record.image_alt_text = meta.get("image_alt_text") or record.title
+                record.image_credit = record.image_credit or record.publisher or "Publisher"
+            elif not record.image_credit:
+                record.image_credit = record.publisher or "Publisher"
+            image = fetch_validated_image(fetcher, image_url)
+            if image:
+                store_news_image(db, record, {**image, "source_url": image_url})
+                record.image_status = IMAGE_STATUS_STORED
+                record.image_permission_status = IMAGE_PERMISSION_STORED
+                db.commit()
+                stats["stored"] += 1
+            else:
+                record.image_status = IMAGE_STATUS_FAILED
+                record.image_permission_status = IMAGE_PERMISSION_FAILED
+                db.commit()
+                stats["failed"] += 1
+        except Exception:
+            db.rollback()
+            stats["failed"] += 1
+        finally:
+            fetcher.close()
+    stats["remaining"] = db.query(M.News).outerjoin(
+        M.NewsImage, M.NewsImage.news_id == M.News.id,
+    ).filter(
+        M.News.status == "published",
+        M.NewsImage.news_id == None,
+        or_(M.News.image_status == None, M.News.image_status == "missing"),
+    ).count()
+    return stats
 
 
 def moderation(db):
