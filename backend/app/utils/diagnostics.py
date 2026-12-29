@@ -2,14 +2,14 @@
 Enabled via GET /api/auth/diagnostics (404 in production) or `python -m app.diagnostics`."""
 import os
 def _bool_env(*names): return any(bool(os.getenv(n)) for n in names)
-def build_diagnostics(db,app_routes=None):
+def build_diagnostics(db,app=None):
  checks=[]
  def add(check,result,detail=""): checks.append({"check":check,"result":result,"detail":detail})
  try:
   import jose, cryptography  # noqa
   add("Authentication library","Installed","python-jose + cryptography (OAuth/JWT, RS256 capable)")
  except Exception as e: add("Authentication library","Missing",str(e)[:120])
- routes={getattr(r,"path","") for r in (app_routes or [])}
+ routes=set(app.openapi()["paths"]) if app is not None else set()
  need=["/api/auth/google/login","/api/auth/google/callback","/api/auth/facebook/login","/api/auth/facebook/callback"]
  add("Backend authentication routes","PASS" if all(x in routes for x in need) else "FAIL",", ".join(x for x in need if x not in routes) or "all present")
  from .google_auth import mode
@@ -42,7 +42,7 @@ if __name__=="__main__":
  import sys; sys.path.insert(0,os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
  from app.main import SessionLocal,app
  db=SessionLocal()
- try: rep=build_diagnostics(db,app.routes)
+ try: rep=build_diagnostics(db,app)
  finally: db.close()
  print(f"{'Check':32} {'Result':12} Detail")
  for c in rep["checks"]: print(f"{c['check']:32} {c['result']:12} {c['detail']}")

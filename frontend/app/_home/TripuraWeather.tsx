@@ -20,7 +20,9 @@ export default async function TripuraWeather({ bn }: { bn: boolean }) {
 
   return (
     <div className={styles.filmWeather} aria-labelledby="tripura-weather-title">
-
+      <h2 id="tripura-weather-title" className="sr-only">
+        {bn ? 'আজকের ত্রিপুরা' : 'Today in Tripura'}
+      </h2>
       <dl className={styles.filmWeatherList}>
         <div className={styles.filmWeatherRow}>
           <dt>

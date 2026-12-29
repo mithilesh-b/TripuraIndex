@@ -27,7 +27,7 @@ def auth_providers():
 
 @router.get("/api/auth/diagnostics")
 def auth_diagnostics(request: Request, db: Session = Depends(get_db)):
-    return auth_controller.diagnostics(db, request.app.routes)
+    return auth_controller.diagnostics(db, request.app)
 
 
 @router.post("/api/auth/logout")

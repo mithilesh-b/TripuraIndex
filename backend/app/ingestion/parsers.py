@@ -334,8 +334,8 @@ def extract_fields(text):
 
 def pdf_text(body):
     try:
-        import fitz
-        with fitz.open(stream=body, filetype="pdf") as document:
+        import pymupdf
+        with pymupdf.open(stream=body, filetype="pdf") as document:
             if document.is_encrypted:
                 raise ParseError("Password-protected PDF requires manual review")
             if len(document) > 150:

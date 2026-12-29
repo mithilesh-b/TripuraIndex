@@ -8,7 +8,9 @@ See the [design guide](docs/DESIGN.md) for fonts, color tokens, responsive layou
 Backend:
 ```powershell
 # Configure backend/.env using .env.example; existing values stay private.
-& './backend/start.ps1' -Reload   # uses the workspace .venv; docs: localhost:8000/docs
+python -m venv backend/.venv
+& 'backend/.venv/Scripts/python.exe' -m pip install -r backend/requirements.txt
+& './backend/start.ps1' -Reload   # uses backend/.venv; docs: localhost:8000/docs
 # With another activated Python environment:
 # cd backend
 # python -m pip install -r requirements.txt
@@ -20,6 +22,8 @@ cd frontend; npm install
 $env:NEXT_PUBLIC_API_URL="http://localhost:8000"; $env:API_INTERNAL_URL="http://localhost:8000"
 npm run dev   # http://localhost:3000
 ```
+The separate [Next.js 16 frontend](frontend2/README.md) can be run from `frontend2`; the existing `frontend` remains the default Docker Compose service.
+
 For a second development server, use a separate output folder to avoid overwriting
 the main server's generated page bundles:
 ```powershell

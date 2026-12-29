@@ -161,8 +161,8 @@ def pdf_text(url):
  if len(r.content)>15_000_000: raise ValueError("PDF too large")
  if r.content[:4]!=b"%PDF": return "",0
  try:
-  import fitz
-  doc=fitz.open(stream=r.content,filetype="pdf")
+  import pymupdf
+  doc=pymupdf.open(stream=r.content,filetype="pdf")
   return "\n".join(p.get_text() for p in doc)[:120000],len(doc)
  except Exception:
   return "",0  # OCR fallback (tesseract in worker image); empty = quarantine fields, never invent

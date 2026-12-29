@@ -72,11 +72,11 @@ def providers():
     }
 
 
-def diagnostics(db, app_routes):
+def diagnostics(db, app):
     if os.getenv("ENVIRONMENT", "development").lower() == "production":
         raise HTTPException(404, "Diagnostics are disabled in production")
     from ..utils.diagnostics import build_diagnostics
-    return build_diagnostics(db, app_routes)
+    return build_diagnostics(db, app)
 
 
 def logout():

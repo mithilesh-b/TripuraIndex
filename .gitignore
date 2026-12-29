@@ -6,6 +6,10 @@ frontend/node_modules
 frontend/.next
 frontend/.next-dev*
 frontend/.next-preview*
+frontend2/node_modules/
+frontend2/.next*/
+frontend2/.env.local
+frontend2/*.tsbuildinfo
 **/__pycache__
 .tools/
 .venv/

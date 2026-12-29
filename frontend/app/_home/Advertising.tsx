@@ -128,6 +128,10 @@ function AdvertisementCarousel({ items, lang, square = false }: SectionProps<Ite
               {bn ? "বিজ্ঞাপন" : "Advertisements"}
             </h2>
           </div>
+          <Link href="/advertise" className={styles.sponsorsCta}>
+            {bn ? "এখানে বিজ্ঞাপন দিন" : "Advertise here"}{" "}
+            <ArrowRight size={14} aria-hidden />
+          </Link>
         </header>
       )}
 

@@ -2384,9 +2384,9 @@
   }
 }
 
-@media (min-width: 1024px) {
+@media (min-width: 900px) {
   .portalGrid {
-    grid-template-columns: 296px minmax(0, 1fr) 296px;
+    grid-template-columns: 228px minmax(0, 1fr) 228px;
     grid-template-areas: "left center right";
     gap: 16px;
   }
@@ -2401,6 +2401,12 @@
 
   .portalRight {
     grid-area: right;
+  }
+}
+
+@media (min-width: 1024px) {
+  .portalGrid {
+    grid-template-columns: 296px minmax(0, 1fr) 296px;
   }
 }
 

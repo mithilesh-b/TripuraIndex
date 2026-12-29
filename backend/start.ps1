@@ -4,8 +4,15 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$venvPython = Join-Path $PSScriptRoot '../.venv/Scripts/python.exe'
-$pythonCommand = if (Test-Path -LiteralPath $venvPython) { $venvPython } else { 'python' }
+$backendPython = Join-Path $PSScriptRoot '.venv/Scripts/python.exe'
+$workspacePython = Join-Path $PSScriptRoot '../.venv/Scripts/python.exe'
+$pythonCommand = if (Test-Path -LiteralPath $backendPython) {
+    $backendPython
+} elseif (Test-Path -LiteralPath $workspacePython) {
+    $workspacePython
+} else {
+    'python'
+}
 $uvicornArgs = @('-m', 'uvicorn', 'app.main:app', '--host', '127.0.0.1', '--port', "$Port", '--env-file', '.env')
 if ($Reload) { $uvicornArgs += '--reload' }
 Push-Location -LiteralPath $PSScriptRoot
