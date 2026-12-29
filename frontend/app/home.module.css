@@ -658,6 +658,13 @@
   min-width: 0;
 }
 
+.advertiseStack {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
 .portalRight .alertSlot {
   display: flex;
   flex-direction: column;
@@ -811,13 +818,7 @@
 }
 
 .portalLeft .topStories li {
-  grid-template-columns: 1.7rem minmax(0, 1fr);
-  gap: 8px;
   padding: 11px 0;
-}
-
-.portalLeft .topStories li > span {
-  font-size: 1.1rem;
 }
 
 .portalLeft .topStories h3 {
@@ -1538,10 +1539,7 @@
 }
 
 .topStories li {
-  display: grid;
-  grid-template-columns: 2rem minmax(0, 1fr);
-  gap: 10px;
-  align-items: start;
+  display: block;
   padding: 13px 0;
 }
 
@@ -1551,15 +1549,6 @@
 
 .topStories li + li {
   border-top: 1px solid var(--home-line);
-}
-
-.topStories li > span {
-  color: var(--home-accent);
-  font-family: var(--font-home-display);
-  font-size: 1.3rem;
-  font-weight: 500;
-  line-height: 1.1;
-  font-variant-numeric: tabular-nums;
 }
 
 .topStories h3 {
@@ -2033,6 +2022,14 @@
   object-position: center;
   border-radius: 0 !important;
   background: transparent !important;
+}
+
+.sponsorsSquare .sponsorMedia {
+  aspect-ratio: 1 / 1;
+}
+
+.sponsorsSquare .sponsorViewport {
+  margin-top: 0;
 }
 
 .sponsorBadge {

@@ -1,8 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import ArrowRight01Icon from "@hugeicons/core-free-icons/ArrowRight01Icon";
-import EventSpotlight from "./EventSpotlight";
-import { LiveStripSkeleton, WeatherInfoSkeleton } from "./HomeSkeletons";
+import { WeatherInfoSkeleton } from "./HomeSkeletons";
 import Icon from "@/components/Icon";
 import TripuraFilm from "./TripuraFilm";
 import TripuraWeather from "./TripuraWeather";

@@ -72,7 +72,9 @@ before(async () => {
       { id: 'extra', title: 'Baramura Eco Park', source_url: 'https://ttdcl.tripura.cloud/single-tour.php?id=5' },
       { id: 'non-official', title: 'Unverified attraction', source_url: 'https://example.com/single-tour.php?id=5' },
     ] };
-    if (pathname === '/api/jobs' && ['tripura-government','central-government'].includes(url.searchParams.get('category'))) {
+    if (pathname === '/api/jobs' && url.searchParams.get('category') === 'tripura-government' && url.searchParams.get('active') === '1') {
+      body = {items:[{id:'active-tripura',slug:'active-tripura-job',title:'Verified active Tripura government vacancy',job_type:'government',categories:['tripura-government'],deadline:'2030-01-25',computed_status:'applications-open',notice_type:'recruitment'}],total:9};
+    } else if (pathname === '/api/jobs' && ['tripura-government','central-government'].includes(url.searchParams.get('category'))) {
       const category = url.searchParams.get('category');
       const skip = Number(url.searchParams.get('skip') || 0);
       body = {items:[{id:'j'+skip,slug:'j'+skip,title:category+' listing '+skip,categories:[category],notice_type:'recruitment',job_type:'government',computed_status:'deadline-unknown'}],total:21};
@@ -452,14 +454,16 @@ test('photo credit records and all local image variants are available and intact
   }
 });
 
-test('homepage alerts use active notices and the actual API count', async () => {
+test('homepage alerts use active Tripura government notices and the actual API count', async () => {
   apiRequests.length=0;
   const response=await fetch(base+'/api/home/job-alerts');
   assert.equal(response.status,200);
   const [feed]=await response.json();
-  assert.equal(feed.total,7);
-  assert.equal(feed.items[0].slug,'active-job');
-  assert.equal(apiRequests.find(url=>url.pathname==='/api/jobs').searchParams.get('active'),'1');
+  assert.equal(feed.total,9);
+  assert.equal(feed.items[0].slug,'active-tripura-job');
+  const request=apiRequests.find(url=>url.pathname==='/api/jobs');
+  assert.equal(request.searchParams.get('active'),'1');
+  assert.equal(request.searchParams.get('category'),'tripura-government');
 });
 
 test('homepage recruitment filters query the backend and combine updates without duplicates', async () => {
@@ -485,7 +489,7 @@ test('homepage ranks recent public safety stories, removes repeats and keeps sid
     assert.ok(sidebar);
     assert.match(sidebar, /আগরতলায় জরুরি সতর্কতা/);
     assert.doesNotMatch(sidebar, /<img|<figure|photo-unavailable|Tripura flood warning|Old evacuation warning/);
-    assert.equal((sidebar.match(/<li[ >]/g)||[]).length,10);
+    assert.equal((sidebar.match(/<li[ >]/g)||[]).length,8);
     assert.doesNotMatch(html, /href="\/news\/story-2"/);
     assert.doesNotMatch(html, /More from Tripura/);
     assert.doesNotMatch(html, /district-links|District quick links/);
@@ -507,13 +511,44 @@ test('homepage shows a national news panel below Top news without repeating feat
     assert.ok(national);
     assert.match(national, /National news/);
     assert.ok(national.includes('href="/news/national"'));
-    assert.equal((national.match(/<li[ >]/g)||[]).length, 6);
+    assert.equal((national.match(/<li[ >]/g)||[]).length, 8);
     assert.doesNotMatch(national, /<img|<figure|photo-unavailable/);
-    for (const i of [11, 12, 13, 14, 15, 16]) {
+    for (const i of [9, 10, 11, 12, 13, 14, 15, 16]) {
       assert.ok(national.includes(`href="/news/national-${i}"`), `missing national report ${i}`);
     }
     assert.doesNotMatch(national, /href="\/news\/national-1"/);
     assert.ok(apiRequests.some(url => url.pathname === '/api/news' && url.searchParams.get('section') === 'national'));
+  } finally { homeNews = []; }
+});
+
+test('homepage orders Top news, then North East news, then National news without repeating stories', async () => {
+  apiRequests.length = 0;
+  homeNews = [
+    { id: 'national-only', slug: 'national-only', title: 'National report',
+      section: 'national', publisher: 'National desk', published_at: '2026-12-27T00:00:00.000Z' },
+    ...Array.from({length: 30}, (_, i) => ({
+      id: `northeast-${i}`, slug: `northeast-${i}`, title: `North East report ${i}`,
+      section: 'north-east', publisher: 'Regional desk', published_at: '2026-12-28T00:00:00.000Z',
+    })),
+  ];
+  try {
+    const {html} = await readPage('/');
+    const topIndex = html.indexOf('aria-labelledby="latest-news-title"');
+    const northeastIndex = html.indexOf('aria-labelledby="north-east-news-title"');
+    const nationalIndex = html.indexOf('aria-labelledby="national-news-title"');
+    assert.ok(topIndex >= 0 && northeastIndex > topIndex && nationalIndex > northeastIndex);
+    const northeast = html.match(/<section[^>]+aria-labelledby="north-east-news-title"[^>]*>([\s\S]*?)<\/section>/)?.[1];
+    assert.ok(northeast);
+    assert.match(northeast, /North East news/);
+    assert.ok(northeast.includes('href="/news/north-east"'));
+    assert.equal((northeast.match(/<li[ >]/g)||[]).length, 8);
+    assert.doesNotMatch(northeast, /<img|<figure|photo-unavailable/);
+    for (const i of [9, 10, 11, 12, 13, 14, 15, 16]) {
+      assert.ok(northeast.includes(`href="/news/northeast-${i}"`), `missing North East report ${i}`);
+    }
+    assert.doesNotMatch(northeast, /href="\/news\/northeast-8"/);
+    assert.doesNotMatch(northeast, /href="\/news\/northeast-17"/);
+    assert.ok(apiRequests.some(url => url.pathname === '/api/news' && url.searchParams.get('section') === 'north-east'));
   } finally { homeNews = []; }
 });
 
@@ -531,10 +566,10 @@ test('homepage Latest reports shows local Tripura news only and skips stories al
     assert.ok(latest);
     assert.ok(latest.includes('href="/news/local"'));
     assert.equal((latest.match(/<article/g)||[]).length, 3);
-    for (const i of [11, 12, 13]) {
+    for (const i of [9, 10, 11]) {
       assert.ok(latest.includes(`href="/news/local-${i}"`), `missing local report ${i}`);
     }
-    assert.doesNotMatch(latest, /href="\/news\/local-10"/);
+    assert.doesNotMatch(latest, /href="\/news\/local-8"/);
     assert.doesNotMatch(latest, /National report 16/);
     assert.ok(apiRequests.some(url => url.pathname === '/api/news' && url.searchParams.get('section') === 'local'));
   } finally { homeNews = []; }

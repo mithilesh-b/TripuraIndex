@@ -97,7 +97,6 @@ export function SidebarSkeleton() {
       <ol className={`${styles.topStories} ${styles.skStories}`}>
         {[0, 1, 2, 3].map(index => (
           <li key={index} className={styles.skStoryItem}>
-            <Sk w={24} h={22} />
             <div className={styles.skStoryBody}>
               <Sk w="94%" h={13} />
               <Sk w="70%" h={13} style={{ marginTop: 5 }} />
@@ -127,9 +126,9 @@ export function BannerAdSkeleton() {
   );
 }
 
-export function NationalNewsSkeleton() {
+function SectionNewsSkeleton({ label }: { label: string }) {
   return (
-    <HomeLoading label="Loading national news…" className={`${styles.panel} ${styles.newsPanel}`}>
+    <HomeLoading label={label} className={`${styles.panel} ${styles.newsPanel}`}>
       <div className={styles.sidebarHeading}>
         <Sk w={132} h={26} />
         <Sk w={70} h={12} />
@@ -147,6 +146,14 @@ export function NationalNewsSkeleton() {
       </ul>
     </HomeLoading>
   );
+}
+
+export function NationalNewsSkeleton() {
+  return <SectionNewsSkeleton label="Loading national news…" />;
+}
+
+export function NorthEastNewsSkeleton() {
+  return <SectionNewsSkeleton label="Loading North East news…" />;
 }
 
 export function JobAlertsSkeleton() {

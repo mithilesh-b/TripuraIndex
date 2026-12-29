@@ -78,7 +78,7 @@ export function JobAlerts({items,lang}:SectionProps<{items:Job[];total:number}>)
   const data=items[0];const bn=lang==='bn';
   return <section className={`${styles.panel} ${styles.alerts}`} aria-labelledby="job-alerts-title"><h2 id="job-alerts-title" className={styles.alertBadge}><Icon icon={FireIcon} size={15}/>{bn?'চাকরির আপডেট':'Hot job alerts'}</h2>
     <ul className={styles.alertList}>{(data?.items||[]).slice(0,4).map(job=><li key={job.id}><Link href={`/jobs/${job.slug}`}><h3>{titleFor(job,lang)}</h3></Link>{job.deadline&&<p><span>{bn?'আবেদন চলছে':'Apply now'}</span> · {bn?'শেষ তারিখ:':'Last date:'} {fmtDate(job.deadline)}</p>}</li>)}</ul>
-    {!data?.items?.length&&<p className={styles.empty}>{bn?'এই মুহূর্তে যাচাইকৃত সক্রিয় আবেদন নেই।':'No verified active applications right now.'}</p>}
-    <Link href="/jobs?active=1" className={styles.alertAction}>{bn?'সক্রিয় বিজ্ঞপ্তি দেখুন':'View active notices'}{typeof data?.total==='number'&&<span>({new Intl.NumberFormat(bn?'bn-IN':'en-IN').format(data.total)})</span>}<Icon icon={ArrowRight01Icon} size={15}/></Link>
+    {!data?.items?.length&&<p className={styles.empty}>{bn?'এই মুহূর্তে যাচাইকৃত সক্রিয় ত্রিপুরা সরকারি আবেদন নেই।':'No verified active Tripura government applications right now.'}</p>}
+    <Link href="/jobs?category=tripura-government&active=1" className={styles.alertAction}>{bn?'ত্রিপুরা সরকারি চাকরি দেখুন':'View Tripura govt jobs'}{typeof data?.total==='number'&&<span>({new Intl.NumberFormat(bn?'bn-IN':'en-IN').format(data.total)})</span>}<Icon icon={ArrowRight01Icon} size={15}/></Link>
   </section>;
 }

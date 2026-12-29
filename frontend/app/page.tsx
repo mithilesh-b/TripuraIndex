@@ -11,7 +11,7 @@ import { topStories } from "./_home/top-stories";
 import DiscoverTripura from "./_home/DiscoverTripura";
 import BannerAd, { type BannerAdItem } from "./_home/BannerAd";
 import LazySection from "./_home/LazySection";
-import { BannerAdSkeleton, LeadStorySkeleton, LatestReportsSkeleton, NationalNewsSkeleton, SidebarSkeleton } from "./_home/HomeSkeletons";
+import { BannerAdSkeleton, LeadStorySkeleton, LatestReportsSkeleton, NationalNewsSkeleton, NorthEastNewsSkeleton, SidebarSkeleton } from "./_home/HomeSkeletons";
 import JobTrending from "@/components/JobTrending";
 import ContentRefresh from "@/components/ContentRefresh";
 import NewsPhoto from "@/components/NewsPhoto";
@@ -97,7 +97,7 @@ async function HomeNews({
 }) {
   const data = await news;
   if (!data) return null;
-  const items = data.items.slice(1, 11);
+  const items = data.items.slice(1, 9);
   if (!items.length) return null;
   const bn = lang === "bn";
   return (
@@ -115,13 +115,8 @@ async function HomeNews({
         </Link>
       </div>
       <ol className={styles.topStories}>
-        {items.map((story, index) => (
+        {items.map((story) => (
           <li key={story.id}>
-            <span aria-hidden>
-              {new Intl.NumberFormat(bn ? "bn-IN" : "en-IN", {
-                minimumIntegerDigits: 2,
-              }).format(index + 1)}
-            </span>
             <Link href={`/news/${story.slug}`}>
               <h3>{titleFor(story, lang)}</h3>
               <Byline story={story} lang={lang} />
@@ -133,28 +128,38 @@ async function HomeNews({
   );
 }
 
-async function NationalNews({
+async function SectionNews({
   news,
   lang,
+  section,
 }: {
   news: Promise<{ items: Story[] } | null>;
   lang: "en" | "bn";
+  section: "national" | "north-east";
 }) {
   const data = await news;
   const items = data?.items || [];
   if (!items.length) return null;
   const bn = lang === "bn";
+  const isNorthEast = section === "north-east";
+  const titleId = isNorthEast ? "north-east-news-title" : "national-news-title";
   return (
     <section
       className={`${styles.panel} ${styles.newsPanel}`}
-      aria-labelledby="national-news-title"
+      aria-labelledby={titleId}
     >
       <div className={styles.sidebarHeading}>
-        <h2 id="national-news-title">
-          {bn ? "জাতীয় খবর" : "National news"}
+        <h2 id={titleId}>
+          {isNorthEast
+            ? bn
+              ? "উত্তর পূর্বাঞ্চলের খবর"
+              : "North East news"
+            : bn
+              ? "জাতীয় খবর"
+              : "National news"}
         </h2>
-        <Link href="/news/national">
-          {bn ? "সব খবর" : "All national"}
+        <Link href={isNorthEast ? "/news/north-east" : "/news/national"}>
+          {bn ? "সব খবর" : isNorthEast ? "All North East" : "All national"}
           <Icon icon={ArrowRight01Icon} size={13} aria-hidden />
         </Link>
       </div>
@@ -240,16 +245,34 @@ export default function Home() {
   const news = api("/api/news?limit=60").then((data) =>
     Array.isArray(data?.items) ? { items: topStories(data.items) } : null,
   );
-  // Keep the national panel grounded in the national section and avoid
-  // repeating stories already listed in Top news.
-  const national = Promise.all([
+  // Keep the North East panel grounded in its own section and avoid repeats.
+  const northeast = Promise.all([
     news,
-    api("/api/news?section=national&limit=20"),
+    api("/api/news?section=north-east&limit=40"),
   ]).then(([top, data]) => {
     if (!Array.isArray(data?.items)) return null;
     const shown = new Set((top?.items || []).map((story) => story.id));
     return {
-      items: data.items.filter((story: Story) => !shown.has(story.id)).slice(0, 6),
+      items: data.items
+        .filter((story: Story) => !shown.has(story.id))
+        .slice(0, 8),
+    };
+  });
+  // Keep the national panel grounded in the national section and avoid
+  // repeating stories already listed in Top news or North East news.
+  const national = Promise.all([
+    news,
+    northeast,
+    api("/api/news?section=national&limit=20"),
+  ]).then(([top, northeastNews, data]) => {
+    if (!Array.isArray(data?.items)) return null;
+    const shown = new Set(
+      [...(top?.items || []), ...(northeastNews?.items || [])].map(
+        (story) => story.id,
+      ),
+    );
+    return {
+      items: data.items.filter((story: Story) => !shown.has(story.id)).slice(0, 8),
     };
   });
   // Latest reports stay local to Tripura and avoid repeating the lead/Top news.
@@ -298,22 +321,33 @@ export default function Home() {
               />
             </div>
           </div>
-          <aside className={styles.portalLeft} aria-label={bn ? "শীর্ষ ও জাতীয় খবর" : "Top news and national news"}>
+          <aside className={styles.portalLeft} aria-label={bn ? "শীর্ষ, উত্তর পূর্বাঞ্চল ও জাতীয় খবর" : "Top news, North East news and national news"}>
             <Suspense fallback={<SidebarSkeleton />}>
               <HomeNews news={news} lang={lang} />
             </Suspense>
+            <Suspense fallback={<NorthEastNewsSkeleton />}>
+              <SectionNews news={northeast} lang={lang} section="north-east" />
+            </Suspense>
             <Suspense fallback={<NationalNewsSkeleton />}>
-              <NationalNews news={national} lang={lang} />
+              <SectionNews news={national} lang={lang} section="national" />
             </Suspense>
           </aside>
           <aside
             className={styles.portalRight}
             aria-label={bn ? "বিজ্ঞাপন ও চাকরির আপডেট" : "Advertisements and job alerts"}
           >
-            <div id="advertise" className="scroll-mt-36">
+            <div id="advertise" className={`${styles.advertiseStack} scroll-mt-36`}>
               <div id="local-offers" className="scroll-mt-36">
                 <LazySection
                   section="ads"
+                  lang={lang}
+                  label={bn ? "বিজ্ঞাপন" : "Advertisements"}
+                  hideSkeleton
+                />
+              </div>
+              <div id="local-offers-square" className="scroll-mt-36">
+                <LazySection
+                  section="ads-square"
                   lang={lang}
                   label={bn ? "বিজ্ঞাপন" : "Advertisements"}
                   hideSkeleton

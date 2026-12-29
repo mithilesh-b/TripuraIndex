@@ -13,6 +13,7 @@ const views = {
   'job-alerts': () => import('./Dashboard').then(module => module.JobAlerts as unknown as ViewComponent),
   deadlines: () => import('./Recruitment').then(module => module.Deadlines as unknown as ViewComponent),
   ads: () => import('./Advertising').then(module => module.default as unknown as ViewComponent),
+  'ads-square': () => import('./Advertising').then(module => module.SquareAdvertising as unknown as ViewComponent),
   education: () => import('./Resources').then(module => module.Education as unknown as ViewComponent),
   schemes: () => import('./Resources').then(module => module.Schemes as unknown as ViewComponent),
   districts: () => import('./Districts').then(module => module.default as unknown as ViewComponent),

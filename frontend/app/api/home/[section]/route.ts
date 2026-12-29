@@ -5,6 +5,7 @@ const feeds = {
   'job-categories': '/api/job-categories',
   deadlines: '/api/recruitment-calendar',
   ads: '/api/advertisements?placement=homepage&limit=6',
+  'ads-square': '/api/advertisements?placement=homepage&limit=6',
   education: '/api/education',
   schemes: '/api/schemes',
   districts: '/api/districts',
@@ -29,7 +30,7 @@ export async function GET(request: Request, { params }: { params: { section: str
     return Array.isArray(data?.items) ? Response.json(data.items) : unavailable();
   }
   if (section === 'job-alerts') {
-    const data = await api('/api/jobs?active=1&limit=4', options);
+    const data = await api('/api/jobs?active=1&category=tripura-government&limit=4', options);
     return Array.isArray(data?.items) ? Response.json([{items:data.items,total:data.total}]) : unavailable();
   }
 

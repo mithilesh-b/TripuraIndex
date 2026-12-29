@@ -2,12 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import {
-  ArrowRight,
-  BadgeCheck,
-  ChevronLeft,
-  ChevronRight,
-} from "lucide-react";
+import { ArrowRight, BadgeCheck } from "lucide-react";
 import useEmblaCarousel from "embla-carousel-react";
 import Autoplay from "embla-carousel-autoplay";
 import ContentImage from "@/components/ContentImage";
@@ -77,7 +72,7 @@ function SponsorCard({ ad, bn }: { ad: any; bn: boolean }) {
   );
 }
 
-export default function Advertising({ items, lang }: SectionProps<Item>) {
+function AdvertisementCarousel({ items, lang, square = false }: SectionProps<Item> & { square?: boolean }) {
   const bn = lang === "bn";
   const sponsors = items.slice(0, 6);
   const autoplay = useRef(
@@ -118,52 +113,23 @@ export default function Advertising({ items, lang }: SectionProps<Item>) {
 
   return (
     <section
-      aria-labelledby="home-advertisements-title"
+      aria-labelledby={square ? undefined : "home-advertisements-title"}
       aria-roledescription="carousel"
       aria-label={bn ? "বিজ্ঞাপন" : "Advertisements"}
-      className={styles.sponsors}
+      className={`${styles.sponsors}${square ? ` ${styles.sponsorsSquare}` : ""}`}
     >
-      <header className={styles.sponsorsHead}>
-        <div className={styles.sponsorsHeadCopy}>
-          <p className={styles.sponsorsEyebrow}>
-            {bn ? "পেইড প্লেসমেন্ট" : "Paid placements"}
-          </p>
-          <h2 id="home-advertisements-title" className={styles.sponsorsTitle}>
-            {bn ? "বিজ্ঞাপন" : "Advertisements"}
-          </h2>
-          {/* <p className={styles.sponsorsSubtitle}>
-            {bn
-              ? "যাচাই করা স্থানীয় প্রতিষ্ঠানের পেইড হোমপেজ বিজ্ঞাপন।"
-              : "Paid homepage placements from reviewed local businesses."}
-          </p> */}
-        </div>
-        {/* <div className={styles.sponsorsActions}>
-          <Link href="/advertise" className={styles.sponsorsCta}>
-            {bn ? "এখানে বিজ্ঞাপন দিন" : "Advertise here"}{" "}
-            <ArrowRight size={15} aria-hidden />
-          </Link>
-          {scrollable && (
-            <div className={styles.sponsorNav}>
-              <button
-                type="button"
-                className={styles.sponsorNavBtn}
-                onClick={() => emblaApi?.scrollPrev()}
-                aria-label={bn ? "আগের স্পনসর" : "Previous sponsor"}
-              >
-                <ChevronLeft size={17} aria-hidden />
-              </button>
-              <button
-                type="button"
-                className={styles.sponsorNavBtn}
-                onClick={() => emblaApi?.scrollNext()}
-                aria-label={bn ? "পরের স্পনসর" : "Next sponsor"}
-              >
-                <ChevronRight size={17} aria-hidden />
-              </button>
-            </div>
-          )}
-        </div> */}
-      </header>
+      {!square && (
+        <header className={styles.sponsorsHead}>
+          <div className={styles.sponsorsHeadCopy}>
+            <p className={styles.sponsorsEyebrow}>
+              {bn ? "পেইড প্লেসমেন্ট" : "Paid placements"}
+            </p>
+            <h2 id="home-advertisements-title" className={styles.sponsorsTitle}>
+              {bn ? "বিজ্ঞাপন" : "Advertisements"}
+            </h2>
+          </div>
+        </header>
+      )}
 
       <div className={styles.sponsorViewport} ref={emblaRef}>
         <div className={styles.sponsorTrack}>
@@ -208,4 +174,12 @@ export default function Advertising({ items, lang }: SectionProps<Item>) {
       </div>
     </section>
   );
+}
+
+export default function Advertising(props: SectionProps<Item>) {
+  return <AdvertisementCarousel {...props} />;
+}
+
+export function SquareAdvertising(props: SectionProps<Item>) {
+  return <AdvertisementCarousel {...props} square />;
 }
