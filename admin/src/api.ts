@@ -1,6 +1,10 @@
-// In production the admin app and the public /api backend share one origin.
-// Locally, keep pointing at the standalone backend unless VITE_API_URL overrides it.
-export const API_BASE = (import.meta.env.VITE_API_URL ?? (import.meta.env.DEV ? 'http://localhost:8000' : '')).replace(/\/$/, '');
+// In production the admin app calls its own origin so session cookies stay first-party.
+// On the Vercel admin deployment, /api/* is proxied to api.tripuraindex.in by admin/vercel.json.
+const configuredApi = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
+const isVercelHost = typeof window !== 'undefined' && window.location.hostname.endsWith('.vercel.app');
+export const API_BASE = isVercelHost
+  ? ''
+  : configuredApi || (import.meta.env.DEV ? 'http://localhost:8000' : '');
 
 export class ApiError extends Error {
   status: number;

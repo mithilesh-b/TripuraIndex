@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import {
-  ArrowUpRight, BarChart3, Briefcase, Building2, CalendarDays, CircleAlert, ExternalLink, GraduationCap,
+  BarChart3, Briefcase, Building2, CalendarDays, CircleAlert, ExternalLink, GraduationCap,
   Landmark, Languages, LayoutDashboard, LogOut, Map, Megaphone, Menu, Newspaper, Rss,
   ScrollText, SearchCheck, ShieldCheck, Tags, Users, Workflow, X,
 } from 'lucide-react';
@@ -93,19 +93,11 @@ function tabFromHash(): string {
   return ALL_ITEMS.some((item) => item.key === raw) ? raw : 'dashboard';
 }
 
-function LoginScreen({ error, onSignedIn, onRetry }: { error?: string; onSignedIn: (user: User) => void; onRetry?: () => void }) {
-  const [providers, setProviders] = useState<any | null>(null);
-  const [providerError, setProviderError] = useState(false);
+function LoginScreen({ error, onSignedIn }: { error?: string; onSignedIn: (user: User) => void }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [formError, setFormError] = useState('');
-  useEffect(() => {
-    api<any>('/api/auth/providers')
-      .then(setProviders)
-      .catch(() => setProviderError(true));
-  }, []);
-  const googleReady = providers?.google;
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (!email.trim() || !password) {
@@ -153,11 +145,6 @@ function LoginScreen({ error, onSignedIn, onRetry }: { error?: string; onSignedI
               <CircleAlert /><div>{formError || error}</div>
             </div>
           )}
-          {providerError && (
-            <div className="alert warn" role="alert" style={{ marginTop: 18 }}>
-              <CircleAlert /><div>The backend API is not reachable at <span className="mono">{API_BASE}</span>. Start the backend, then reload.</div>
-            </div>
-          )}
           <form className="login-form" onSubmit={submit}>
             <div className="field">
               <label htmlFor="login-email">Email</label>
@@ -187,17 +174,6 @@ function LoginScreen({ error, onSignedIn, onRetry }: { error?: string; onSignedI
               {busy ? 'Signing in…' : 'Sign in'}
             </button>
           </form>
-          {googleReady && (
-            <>
-              <div className="divider-or login-alt">or</div>
-              <a className="btn google-btn" href={`${API_BASE}/api/auth/google/login?next=${encodeURIComponent('/admin')}`}>
-                Continue with Google <ArrowUpRight />
-              </a>
-            </>
-          )}
-          {providerError && onRetry && (
-            <button type="button" className="btn" style={{ width: '100%', marginTop: 8 }} onClick={onRetry}>Recheck backend</button>
-          )}
           <div className="login-note">
             <strong>Secure sessions.</strong> Your session is held in an HttpOnly cookie and every admin request is
             checked for the admin role on the server.
@@ -349,7 +325,7 @@ export default function App() {
   }
 
   if (!user) {
-    return <LoginScreen error={loginError} onSignedIn={handlePasswordLogin} onRetry={() => { setLoginError(''); window.location.reload(); }} />;
+    return <LoginScreen error={loginError} onSignedIn={handlePasswordLogin} />;
   }
 
   if (!isAdmin) {
