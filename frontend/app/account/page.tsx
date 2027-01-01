@@ -8,7 +8,7 @@ import PageSkeleton from '@/components/PageSkeleton';
 import { useRemoteData } from '@/lib/useRemoteData';
 import SocialAccountLinks from '@/components/GoogleAccountLink';
 
-const API = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
+const API = ((process.env.NEXT_PUBLIC_API_URL || (process.env.NODE_ENV === 'development' ? 'http://localhost:8000' : '')).replace(/\/+$/, ''));
 async function authed(path: string, opts: any = {}) {
   const t = getToken();
   return fetch(API + path, { credentials: 'include', headers: { 'Content-Type': 'application/json', ...(t ? { Authorization: 'Bearer ' + t } : {}) }, ...opts });

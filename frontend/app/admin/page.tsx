@@ -7,7 +7,7 @@ import { LoadingRegion, SkeletonRows } from '@/components/Skeleton';
 import { JOB_FILTER_CATEGORIES } from '@/lib/job-categories';
 import { ApiError, apiFetcher, useApi } from '@/lib/swr';
 
-const API = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
+const API = ((process.env.NEXT_PUBLIC_API_URL || (process.env.NODE_ENV === 'development' ? 'http://localhost:8000' : '')).replace(/\/+$/, ''));
 
 export default function Page() {
   const overview = useApi<any>(API + '/api/admin/overview', { authenticated: true });

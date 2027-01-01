@@ -6,7 +6,7 @@ import ContentImage from '@/components/ContentImage';
 import { BnPending, Crumb } from '@/components/Cards';
 import PageSkeleton from '@/components/PageSkeleton';
 import { useRemoteData } from '@/lib/useRemoteData';
-const API = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
+const API = ((process.env.NEXT_PUBLIC_API_URL || (process.env.NODE_ENV === 'development' ? 'http://localhost:8000' : '')).replace(/\/+$/, ''));
 export default function Page(props: { params: Promise<{ slug: string }> }) {
   const params = use(props.params);
   const resource = useRemoteData<any>(`${API}/api/advertisements-by-slug/${params.slug}`);

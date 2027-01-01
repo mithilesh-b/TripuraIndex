@@ -4,7 +4,7 @@ import { useCallback, useState } from 'react';
 import { LoadingRegion, SkeletonRows } from './Skeleton';
 import { apiFetcher, useApi } from '@/lib/swr';
 
-const API = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
+const API = ((process.env.NEXT_PUBLIC_API_URL || (process.env.NODE_ENV === 'development' ? 'http://localhost:8000' : '')).replace(/\/+$/, ''));
 type Source = { id: string; name: string; domain: string; enabled: boolean; last_status?: string; interval_minutes: number; resources: number; items: number; task_states: Record<string, number>; last_error?: string; latest_resource?: { status: string } };
 type Task = { id: string; state: string; error?: string; metrics?: Record<string, unknown> };
 type Status = { engine: string; scheduler_running: boolean; local_worker_enabled: boolean; qstash_configured?: boolean; qstash_enabled?: boolean; cloud_pending?: string; redis_configured?: boolean; tinyfish_enabled?: boolean; database?: string; items: number; revisions: number; review_observations: number; tasks: Record<string, number>; missing_keys: string[]; recent_tasks: Task[] };

@@ -3,7 +3,7 @@
 import { usePathname, useSearchParams } from 'next/navigation';
 import { useEffect, useRef } from 'react';
 
-const API = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000').replace(/\/+$/, '');
+const API = (((process.env.NEXT_PUBLIC_API_URL || (process.env.NODE_ENV === 'development' ? 'http://localhost:8000' : '')).replace(/\/+$/, ''))).replace(/\/+$/, '');
 const ENABLED = process.env.NEXT_PUBLIC_ANALYTICS_ENABLED !== 'false';
 const ID_RE = /^[A-Za-z0-9_-]{8,128}$/;
 const SKIP_PREFIXES = ['/api', '/admin', '/auth', '/_next', '/static', '/assets'];
