@@ -6,16 +6,12 @@
       "framework": "vite",
       "rewrites": [
         {
-          "source": "/admin/assets/(.*)",
-          "destination": "/assets/$1"
-        },
-        {
           "source": "/admin",
-          "destination": "/index.html"
+          "destination": "/admin/index.html"
         },
         {
           "source": "/admin/(.*)",
-          "destination": "/index.html"
+          "destination": "/admin/index.html"
         }
       ]
     },
