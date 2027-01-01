@@ -78,12 +78,28 @@
     },
     {
       "source": "/admin",
+      "has": [
+        {
+          "type": "host",
+          "value": {
+            "suf": ".vercel.app"
+          }
+        }
+      ],
       "destination": {
         "service": "admin"
       }
     },
     {
       "source": "/admin/(.*)",
+      "has": [
+        {
+          "type": "host",
+          "value": {
+            "suf": ".vercel.app"
+          }
+        }
+      ],
       "destination": {
         "service": "admin"
       }
