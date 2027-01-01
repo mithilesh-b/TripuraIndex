@@ -4,7 +4,7 @@ import { LoadingRegion, MapCanvasPlaceholder } from './Skeleton';
 import { useRemoteData } from '@/lib/useRemoteData';
 export default function ExploreMap({lang='en'}:{lang?:string}){
  const ref=useRef<HTMLDivElement>(null); const mapRef=useRef<any>(null); const layersRef=useRef<any>({});
- const resource=useRemoteData<any>((process.env.NEXT_PUBLIC_API_URL||'http://localhost:8000')+'/api/map/explore');
+ const resource=useRemoteData<any>((((process.env.NEXT_PUBLIC_API_URL || (process.env.NODE_ENV === 'development' ? 'http://localhost:8000' : '')).replace(/\/+$/, '')))+'/api/map/explore');
  const data=resource.data;
  const [panel,setPanel]=useState<any>(null); const [on,setOn]=useState({news:true,jobs:true,advertisements:true,events:true});
  const [mapReady,setMapReady]=useState(false); const [mapError,setMapError]=useState(false); const [attempt,setAttempt]=useState(0);

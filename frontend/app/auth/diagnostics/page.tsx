@@ -5,7 +5,7 @@ import { LoadingRegion, SkeletonRows } from '@/components/Skeleton';
 import { useRemoteData } from '@/lib/useRemoteData';
 // Development-only diagnostics (backend returns 404 in production). Never shows secret values.
 export default function Page(){
- const resource=useRemoteData<any>((process.env.NEXT_PUBLIC_API_URL||'http://localhost:8000')+'/api/auth/diagnostics');
+ const resource=useRemoteData<any>((((process.env.NEXT_PUBLIC_API_URL || (process.env.NODE_ENV === 'development' ? 'http://localhost:8000' : '')).replace(/\/+$/, '')))+'/api/auth/diagnostics');
  const rep=resource.data; const err=resource.status===404?'Diagnostics are disabled in production.':resource.error;
  return <div className="site-page container-x py-8 md:py-10 max-w-3xl"><Crumb items={[{label:'Home',href:'/'},{label:'Auth diagnostics'}]}/>
  <p className="ui-eyebrow">Development</p>

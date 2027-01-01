@@ -15,7 +15,7 @@ import Icon from '@/components/Icon';
 import { useRemoteData } from '@/lib/useRemoteData';
 import styles from './calendar.module.css';
 
-const API = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
+const API = ((process.env.NEXT_PUBLIC_API_URL || (process.env.NODE_ENV === 'development' ? 'http://localhost:8000' : '')).replace(/\/+$/, ''));
 
 const KIND: Record<string, { label: string; color: string }> = {
   opening: { label: 'Applications open', color: '#0b6b58' },

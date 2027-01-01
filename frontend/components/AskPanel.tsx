@@ -8,7 +8,7 @@ import Icon from './Icon';
 import { getToken } from '@/lib/auth';
 import { LoadingRegion, SkeletonText } from './Skeleton';
 
-const API = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
+const API = ((process.env.NEXT_PUBLIC_API_URL || (process.env.NODE_ENV === 'development' ? 'http://localhost:8000' : '')).replace(/\/+$/, ''));
 type Msg = { role: string; content: string; sources?: any[] };
 export const ASK_EVENT = 'ti:open-ask';
 export function requestOpenAsk(detail?: { job_slug?: string; question?: string }) {

@@ -1,4 +1,4 @@
-const API = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
+const API = ((process.env.NEXT_PUBLIC_API_URL || (process.env.NODE_ENV === 'development' ? 'http://localhost:8000' : '')).replace(/\/+$/, ''));
 export function getToken(): string | null { try { return localStorage.getItem('ti_token') || sessionStorage.getItem('ti_token'); } catch { return null; } }
 export function saveToken(t: string, remember = true) { try { if (remember) { localStorage.setItem('ti_token', t); sessionStorage.removeItem('ti_token'); } else { sessionStorage.setItem('ti_token', t); localStorage.removeItem('ti_token'); } } catch {} }
 export function clearToken() { try { localStorage.removeItem('ti_token'); sessionStorage.removeItem('ti_token'); } catch {} }

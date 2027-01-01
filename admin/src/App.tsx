@@ -17,7 +17,8 @@ import {
   eventsConfig, jobsConfig, logsConfig, schemesConfig, tourismConfig, usersConfig,
 } from './config';
 
-const SITE_URL = (import.meta.env.VITE_SITE_URL || 'http://localhost:3000').replace(/\/$/, '');
+const BASE_PATH = (import.meta.env.BASE_URL || '/').replace(/\/$/, '');
+const SITE_URL = (import.meta.env.VITE_SITE_URL || (import.meta.env.DEV ? 'http://localhost:3000' : '/')).replace(/\/$/, '') || '/';
 
 type NavItem = {
   key: string;
@@ -203,7 +204,7 @@ function LoginScreen({ error, onSignedIn, onRetry }: { error?: string; onSignedI
           </div>
           <div className="login-links">
             <a href={SITE_URL} target="_blank" rel="noreferrer noopener">Open public site</a>
-            <a href={`${API_BASE}/health`} target="_blank" rel="noreferrer noopener">API health</a>
+            <a href={`${API_BASE}/api/health`} target="_blank" rel="noreferrer noopener">API health</a>
           </div>
         </div>
       </div>
@@ -225,7 +226,7 @@ function CompleteScreen({ onComplete, error, onRetry }: { onComplete: () => void
             <p>{error}</p>
             <div className="row" style={{ justifyContent: 'center', marginTop: 18 }}>
               <button className="btn btn-primary" onClick={onRetry}>Try again</button>
-              <a className="btn" href="/">Back to sign in</a>
+              <a className="btn" href={`${BASE_PATH}/`}>Back to sign in</a>
             </div>
           </>
         ) : (
@@ -244,7 +245,7 @@ export default function App() {
   const toast = useToast();
   const [user, setUser] = useState<User | null>(null);
   const [checking, setChecking] = useState(true);
-  const [completing, setCompleting] = useState(() => window.location.pathname.replace(/\/+$/, '') === '/auth/complete');
+  const [completing, setCompleting] = useState(() => window.location.pathname.replace(/\/+$/, '') === `${BASE_PATH}/auth/complete`);
   const [authError, setAuthError] = useState('');
   const [loginError, setLoginError] = useState('');
   const [tab, setTab] = useState(tabFromHash);
@@ -283,13 +284,13 @@ export default function App() {
       const session = await api<{ token: string; user: User }>('/api/auth/session', { method: 'POST', body: {} });
       setUser(session.user);
       setCompleting(false);
-      window.history.replaceState(null, '', '/#/dashboard');
+      window.history.replaceState(null, '', `${BASE_PATH}/#/dashboard`);
       setTab('dashboard');
       setLoginError('');
     } catch (err) {
       setCompleting(false);
       setLoginError(err instanceof Error ? err.message : 'Sign-in failed. Please try again.');
-      window.history.replaceState(null, '', '/');
+      window.history.replaceState(null, '', `${BASE_PATH}/`);
     }
   }, []);
 
