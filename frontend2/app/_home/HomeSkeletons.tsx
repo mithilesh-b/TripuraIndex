@@ -98,18 +98,26 @@ export function LatestReportsSkeleton() {
   return (
     <HomeLoading label="Loading more news…" className={`${styles.panel} ${styles.latestReports}`}>
       <div className={styles.sidebarHeading}>
-        <Sk w={142} h={28} className={styles.skLatestHeading} />
+        <Sk w={142} className={styles.skLatestHeading} />
         <Sk w={58} h={12} />
       </div>
       <div className={styles.reportList}>
         {[0, 1, 2].map(index => (
           <div key={index} className={`${styles.reportCard} ${styles.skReportCard}`}>
-            <Sk w={78} h={78} />
+            <div className={styles.skReportMedia}>
+              <div className={styles.skReportFrame}><Sk w="100%" h="100%" /></div>
+              <div className={styles.skReportCaption}>
+                <span className={styles.skReportCaptionLine}><Sk w="86%" h={8} /></span>
+                <span className={styles.skReportCaptionLine}><Sk w="62%" h={8} /></span>
+              </div>
+            </div>
             <div className={styles.skStoryBody}>
-              <Sk w="34%" h={10} />
-              <Sk w={index === 1 ? '82%' : '94%'} h={13} style={{ marginTop: 7 }} />
-              <Sk w={index === 2 ? '58%' : '72%'} h={13} style={{ marginTop: 5 }} />
-              <Sk w={104} h={10} style={{ marginTop: 8 }} />
+              <span className={styles.skReportKicker}><Sk w={index === 2 ? '28%' : '34%'} h={10} /></span>
+              <div className={styles.skReportHeadline}>
+                <span className={styles.skReportHeadlineLine}><Sk w={index === 1 ? '82%' : '94%'} h={13} /></span>
+                <span className={styles.skReportHeadlineLine}><Sk w={index === 2 ? '58%' : '72%'} h={13} /></span>
+              </div>
+              <span className={styles.skReportMeta}><Sk w={104} h={10} /></span>
             </div>
           </div>
         ))}
@@ -129,9 +137,10 @@ export function SidebarSkeleton() {
         {Array.from({ length: 8 }, (_, index) => (
           <li key={index} className={styles.skStoryItem}>
             <div className={styles.skStoryBody}>
-              <Sk w="94%" h={13} />
-              <Sk w="70%" h={13} style={{ marginTop: 5 }} />
-              <Sk w={112} h={10} style={{ marginTop: 9 }} />
+              <span className={styles.skStoryLine}><Sk w="94%" h={13} /></span>
+              <span className={styles.skStoryLine}><Sk w="78%" h={13} /></span>
+              {index === 0 && <span className={styles.skStoryLine}><Sk w="56%" h={13} /></span>}
+              <span className={styles.skStoryMeta}><Sk w={112} h={10} /></span>
             </div>
           </li>
         ))}
@@ -165,7 +174,7 @@ export function SidebarEventsSkeleton({ bn = false }: { bn?: boolean }) {
               <Sk w={50} h={9} />
             </span>
             <span className={styles.skEventTitleLine}><Sk w="86%" h={13} /></span>
-            {index < 2 && <span className={styles.skEventMetaLine}><Sk w="58%" h={10} /></span>}
+            <span className={styles.skEventMetaLine}><Sk w={index === 2 ? '64%' : '58%'} h={10} /></span>
           </div>
         ))}
       </div>
@@ -241,9 +250,10 @@ function SectionNewsSkeleton({ label }: { label: string }) {
         {Array.from({ length: 8 }, (_, index) => (
           <li key={index} className={styles.skStoryItem}>
             <div className={styles.skStoryBody}>
-              <Sk w="94%" h={13} />
-              <Sk w={index === 2 ? '62%' : '76%'} h={13} style={{ marginTop: 5 }} />
-              <Sk w={108} h={10} style={{ marginTop: 9 }} />
+              <span className={styles.skStoryLine}><Sk w="94%" h={13} /></span>
+              <span className={styles.skStoryLine}><Sk w="78%" h={13} /></span>
+              {index === 0 && <span className={styles.skStoryLine}><Sk w="56%" h={13} /></span>}
+              <span className={styles.skStoryMeta}><Sk w={108} h={10} /></span>
             </div>
           </li>
         ))}
@@ -270,8 +280,8 @@ export function JobAlertsSkeleton() {
       <div className={`${styles.alertList} ${styles.skAlertList}`}>
         {[0, 1].map(index => (
           <div key={index} className={styles.skAlertRow}>
-            <Sk w={index ? '74%' : '88%'} h={13} />
-            <Sk w={index ? '44%' : '56%'} h={10} />
+            <span className={styles.skAlertTitleLine}><Sk w={index ? '74%' : '88%'} h={13} /></span>
+            <span className={styles.skAlertMetaLine}><Sk w={index ? '44%' : '56%'} h={10} /></span>
           </div>
         ))}
       </div>
@@ -297,9 +307,7 @@ export function JobsSkeleton() {
           <div key={index} className={`${styles.jobCard} ${styles.skJobCard}`}>
             <span className={styles.jobIcon}><Sk w={18} h={18} /></span>
             <div className={styles.skJobTitle}>
-              <Sk w="92%" h={13} />
-              <Sk w="78%" h={13} style={{ marginTop: 5 }} />
-              {index > 1 && <Sk w="52%" h={13} style={{ marginTop: 5 }} />}
+              <Sk w={index === 1 ? '82%' : '92%'} h={13} />
             </div>
             <p className={styles.skJobOrg}><Sk w="54%" h={11} /></p>
             <div className={styles.jobFacts}><span><Sk w={96} h={11} /></span></div>
@@ -357,9 +365,9 @@ export function DeadlinesSkeleton() {
         ))}
       </ul>
       <div className={styles.deadlineLinks}>
-        <span className={styles.skChip}><Sk w={86} h={10} /></span>
-        <span className={styles.skChip}><Sk w={66} h={10} /></span>
-        <span className={styles.skChip}><Sk w={86} h={10} /></span>
+        <span className={styles.skChip}><Sk w={104} h={10} /></span>
+        <span className={styles.skChip}><Sk w={84} h={10} /></span>
+        <span className={styles.skChip}><Sk w={104} h={10} /></span>
       </div>
     </HomeLoading>
   );
@@ -443,7 +451,7 @@ export function HeroSkeleton() {
         </div>
         <div className={styles.discoverGrid}>
           <div className={styles.discoverCopy}>
-            <span className={styles.skHeroTitle}><Sk w={236} h={30} /></span>
+            <span className={styles.skHeroTitle}><Sk w={236} /></span>
             <div className={styles.skHeroIntro}>
               <span className={styles.skHeroIntroLine}><Sk w={300} h={12} /></span>
               <span className={styles.skHeroIntroLine}><Sk w={250} h={12} /></span>
@@ -498,8 +506,11 @@ export function HomePageSkeleton() {
         <div className={styles.districtsWrap}><DistrictsSkeleton /></div>
         <div className={styles.newsletter} aria-hidden="true">
           <div className={styles.skNewsletterCopy}>
-            <span className={styles.skNewsletterTitle}><Sk w={220} h={24} /></span>
-            <span className={styles.skNewsletterText}><Sk w={300} h={12} /></span>
+            <span className={styles.skNewsletterTitle}><Sk w={220} /></span>
+            <div className={styles.skNewsletterText}>
+              <span className={styles.skNewsletterTextLine}><Sk w={300} h={12} /></span>
+              <span className={`${styles.skNewsletterTextLine} ${styles.skNewsletterTextLineMobile}`}><Sk w={220} h={12} /></span>
+            </div>
           </div>
           <Sk w={187} h={43} />
         </div>
