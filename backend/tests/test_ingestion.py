@@ -196,8 +196,8 @@ def test_errors_do_not_advance_accepted_etag_or_fingerprint(setup):
 
 
 def make_pdf(deadline="25 December 2026"):
-    import fitz
-    document = fitz.open()
+    import pymupdf
+    document = pymupdf.open()
     page = document.new_page()
     page.insert_text((40, 50), "Tripura Public Service Commission\nAdvertisement No.: TPSC/01/2026\nPost Name: Assistant\nQualification: Graduate\nTotal Vacancies: 12\nLast date: "+deadline)
     data = document.tobytes(); document.close()

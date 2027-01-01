@@ -1,8 +1,10 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { Bot, Copy, ExternalLink, History, Loader2, MessageCircle, Send, Share2, X } from 'lucide-react';
+import { Bot, Copy, ExternalLink, History, Loader2, Send, Share2, X } from 'lucide-react';
+import Chat01Icon from '@hugeicons/core-free-icons/Chat01Icon';
 import { LogoMark } from './Logo';
+import Icon from './Icon';
 import { getToken } from '@/lib/auth';
 import { LoadingRegion, SkeletonText } from './Skeleton';
 
@@ -156,50 +158,50 @@ export default function AskPanel({ open, onOpenChange, lang, dark = false }: { o
   return (
     <div className="fixed inset-0 z-[80]" role="dialog" aria-modal="true" aria-label={bn ? 'ত্রিপুরা ইনডেক্সকে জিজ্ঞাসা করুন' : 'Ask Tripura Index'}>
       <button aria-label={bn ? 'বন্ধ করুন' : 'Close'} onClick={() => onOpenChange(false)}
-        className={`absolute inset-0 bg-black/40 backdrop-blur-[2px] transition-opacity duration-300 sm:bg-transparent sm:backdrop-blur-0 ${open ? 'opacity-100' : 'opacity-0 pointer-events-none'}`} />
-      <section className={`absolute flex flex-col overflow-hidden rounded-[24px] border border-[var(--glass-border)] bg-[var(--glass-surface)] text-[var(--text-primary)] shadow-[0_24px_60px_rgba(15,23,42,0.22)] backdrop-blur-xl
+        className={`absolute inset-0 bg-black/50 ${open ? 'opacity-100' : 'opacity-0 pointer-events-none'}`} />
+      <section className={`absolute flex flex-col overflow-hidden rounded-[2px] border border-[var(--rule)] bg-[var(--surface)] text-[var(--text-primary)] shadow-none
         inset-x-3 bottom-3 h-[min(620px,calc(100dvh-6rem))]
         sm:inset-x-auto sm:bottom-5 sm:right-5 sm:h-[min(600px,calc(100dvh-6rem))] sm:w-[400px] sm:max-w-[calc(100vw-2.5rem)]
-        transition-all duration-300 ease-out ${open ? 'translate-y-0 opacity-100' : 'pointer-events-none translate-y-6 opacity-0'}`}
+        ${open ? 'opacity-100' : 'pointer-events-none opacity-0'}`}
         aria-hidden={!open}>
         <header className="flex items-center gap-3 border-b border-[var(--rule)] px-4 py-3.5 sm:px-5">
-          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[var(--accent-soft)]"><LogoMark height={26} light={dark} /></span>
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[2px] border border-[var(--rule)] bg-[var(--surface)]"><LogoMark height={26} light={dark} /></span>
           <div className="min-w-0 flex-1">
             <h2 className="truncate text-[15px] font-semibold leading-tight">{bn ? 'ত্রিপুরা ইনডেক্সকে জিজ্ঞাসা করুন' : 'Ask Tripura Index'}</h2>
             <p className="truncate text-xs text-[var(--muted)]">{bn ? 'যাচাইকৃত উত্তর · উৎস লিংকসহ' : 'Verified answers · with source links'}</p>
           </div>
-          <button type="button" onClick={() => setShowHistory(v => !v)} aria-label={bn ? 'চ্যাট ইতিহাস' : 'Chat history'} title={bn ? 'সাম্প্রতিক চ্যাট' : 'Recent chats'} aria-pressed={showHistory} className={`rounded-full p-2 transition hover:bg-[var(--accent-soft)] hover:text-[var(--accent)] ${showHistory ? 'bg-[var(--accent-soft)] text-[var(--accent)]' : 'text-[var(--muted)]'}`}><History size={17} /></button>
-          <button ref={closeRef} type="button" onClick={() => onOpenChange(false)} aria-label={bn ? 'বন্ধ করুন' : 'Close'} className="rounded-full p-2 text-[var(--muted)] transition hover:bg-slate-100 hover:text-[var(--accent)] dark:hover:bg-white/10"><X size={19} /></button>
+          <button type="button" onClick={() => setShowHistory(v => !v)} aria-label={bn ? 'চ্যাট ইতিহাস' : 'Chat history'} title={bn ? 'সাম্প্রতিক চ্যাট' : 'Recent chats'} aria-pressed={showHistory} className={`rounded-[2px] p-2 hover:bg-[var(--surface-soft)] hover:text-[var(--accent)] ${showHistory ? 'bg-[var(--accent-soft)] text-[var(--accent)]' : 'text-[var(--muted)]'}`}><History size={17} /></button>
+          <button ref={closeRef} type="button" onClick={() => onOpenChange(false)} aria-label={bn ? 'বন্ধ করুন' : 'Close'} className="rounded-[2px] p-2 text-[var(--muted)] hover:bg-[var(--surface-soft)] hover:text-[var(--accent)]"><X size={19} /></button>
         </header>
 
         <div className="relative flex min-h-0 flex-1 flex-col">
         <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-4 py-4 sm:px-5" aria-live="polite">
           {!msgs.length ? (
             <div className="flex h-full flex-col items-center justify-center gap-3 px-2 text-center">
-              <span className="grid h-14 w-14 place-items-center rounded-full bg-[var(--accent-soft)] text-[var(--accent)]"><Bot size={26} /></span>
+              <span className="grid h-14 w-14 place-items-center rounded-[2px] border border-[var(--rule)] bg-[var(--surface)] text-[var(--accent)]"><Bot size={26} /></span>
               <p className="text-sm leading-relaxed text-[var(--muted)]">{bn ? 'চাকরি, খবর, জেলা বা ডেডলাইন সম্পর্কে জিজ্ঞাসা করুন।' : 'Ask about jobs, news, districts or deadlines.'}</p>
             </div>
           ) : (
             <div className="space-y-4">
               {msgs.map((m, i) => (
                 <div key={i} className={m.role === 'user' ? 'flex justify-end' : 'flex gap-2.5'}>
-                  {m.role !== 'user' && <span className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[var(--accent-soft)] text-[var(--accent)]"><Bot size={16} /></span>}
+                  {m.role !== 'user' && <span className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-[2px] border border-[var(--rule)] bg-[var(--surface)] text-[var(--accent)]"><Bot size={16} /></span>}
                   <div className={m.role === 'user'
-                    ? 'max-w-[88%] whitespace-pre-line break-words rounded-2xl rounded-br-md bg-primary px-4 py-3 text-[14px] leading-relaxed text-white [overflow-wrap:anywhere]'
-                    : 'min-w-0 flex-1 whitespace-pre-line break-words rounded-lg border border-line bg-white px-4 py-3 text-[14px] leading-relaxed dark:border-slate-700 dark:bg-transparent [overflow-wrap:anywhere]'}>
+                    ? 'max-w-[88%] whitespace-pre-line break-words rounded-[2px] bg-[var(--text-primary)] px-4 py-3 text-[14px] leading-relaxed text-[var(--surface)] [overflow-wrap:anywhere]'
+                    : 'min-w-0 flex-1 whitespace-pre-line break-words rounded-[2px] border border-[var(--rule)] bg-[var(--surface)] px-4 py-3 text-[14px] leading-relaxed [overflow-wrap:anywhere]'}>
                     {m.role === 'user' ? <p>{m.content}</p> : busy && m.content === '…' ? <LoadingRegion label={bn ? 'যাচাইকৃত তথ্য খোঁজা হচ্ছে…' : 'Searching verified records…'}><SkeletonText className="min-w-0 py-1" lines={3} /></LoadingRegion> : <AnswerText text={m.content} />}
                     {m.sources && m.sources.length > 0 && (
                       <div className="mt-3 space-y-1 border-t border-[var(--rule)] pt-3">
                         {m.sources.map((s: any, k: number) => (
-                          <a key={k} href={s.url} target={s.url.startsWith('http') ? '_blank' : undefined} rel="noopener" className="flex items-start justify-between gap-2 rounded-md px-1 py-1.5 text-[13px] transition hover:bg-slate-50 dark:hover:bg-white/5">
+                          <a key={k} href={s.url} target={s.url.startsWith('http') ? '_blank' : undefined} rel="noopener" className="flex items-start justify-between gap-2 rounded-[2px] px-1 py-1.5 text-[13px] hover:bg-[var(--surface-soft)]">
                             <span className="min-w-0"><b className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--accent)]">{s.type}</b><span className="block truncate font-medium">{s.title}</span><small className="block truncate text-[var(--muted)]">{s.meta}</small></span>
                             <ExternalLink size={13} className="mt-0.5 shrink-0 text-[var(--muted)]" />
                           </a>))}
                       </div>)}
                     {m.role === 'assistant' && m.content.length > 2 && m.content !== '…' && (
                       <div className="mt-3 flex gap-2">
-                        <button type="button" onClick={() => copy(m.content)} className="inline-flex items-center gap-1 rounded-full border border-[var(--rule)] px-2.5 py-1 text-[11px] font-medium hover:border-[var(--accent)] hover:text-[var(--accent)]"><Copy size={12} />{bn ? 'কপি' : 'Copy'}</button>
-                        <button type="button" onClick={() => share(m.content)} className="inline-flex items-center gap-1 rounded-full border border-[var(--rule)] px-2.5 py-1 text-[11px] font-medium hover:border-[var(--accent)] hover:text-[var(--accent)]"><Share2 size={12} />{bn ? 'শেয়ার' : 'Share'}</button>
+                        <button type="button" onClick={() => copy(m.content)} className="inline-flex items-center gap-1 rounded-[2px] border border-[var(--rule)] px-2.5 py-1 text-[11px] font-medium hover:border-[var(--accent)] hover:text-[var(--accent)]"><Copy size={12} />{bn ? 'কপি' : 'Copy'}</button>
+                        <button type="button" onClick={() => share(m.content)} className="inline-flex items-center gap-1 rounded-[2px] border border-[var(--rule)] px-2.5 py-1 text-[11px] font-medium hover:border-[var(--accent)] hover:text-[var(--accent)]"><Share2 size={12} />{bn ? 'শেয়ার' : 'Share'}</button>
                       </div>)}
                   </div>
                 </div>
@@ -211,14 +213,14 @@ export default function AskPanel({ open, onOpenChange, lang, dark = false }: { o
         </div>
 
         {showHistory && (
-          <div className="absolute inset-0 z-10 flex flex-col bg-[var(--glass-surface-hover)] backdrop-blur-md" role="region" aria-label={bn ? 'চ্যাট ইতিহাস' : 'Chat history'}>
+          <div className="absolute inset-0 z-10 flex flex-col bg-[var(--surface)]" role="region" aria-label={bn ? 'চ্যাট ইতিহাস' : 'Chat history'}>
             <div className="flex items-center justify-between px-4 pt-4 sm:px-5">
               <h3 className="text-sm font-semibold">{bn ? 'সাম্প্রতিক চ্যাট' : 'Recent chats'}</h3>
               <span className="text-[11px] text-[var(--muted)]">{Math.min(3, history.length)} / 3</span>
             </div>
-            <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4 pt-3 sm:px-5 [mask-image:linear-gradient(to_bottom,black_85%,transparent)]">
+            <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4 pt-3 sm:px-5">
               {history.length ? history.slice(0, 3).map(entry => (
-                <button key={entry.id} type="button" onClick={() => loadHistory(entry)} className="mb-2.5 w-full rounded-xl border border-[var(--rule)] bg-white/70 p-3 text-left shadow-sm backdrop-blur-sm transition hover:border-[var(--accent)] dark:bg-white/5" style={{ filter: 'blur(0.4px)' }}>
+                <button key={entry.id} type="button" onClick={() => loadHistory(entry)} className="mb-2.5 w-full rounded-[2px] border border-[var(--rule)] bg-[var(--surface)] p-3 text-left hover:border-[var(--accent)]">
                   <span className="block truncate text-sm font-semibold">{entry.title}</span>
                   <span className="mt-0.5 line-clamp-2 block text-xs leading-relaxed text-[var(--muted)]">{entry.msgs?.[entry.msgs.length - 1]?.content || ''}</span>
                   <span className="mt-1 block text-[11px] text-[var(--muted)]">{new Date(entry.updated_at).toLocaleString(bn ? 'bn-IN' : 'en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })} · {entry.msgs?.length || 0} {bn ? 'বার্তা' : 'messages'}</span>
@@ -227,7 +229,7 @@ export default function AskPanel({ open, onOpenChange, lang, dark = false }: { o
               )}
             </div>
             <div className="px-4 pb-4 sm:px-5">
-              <button type="button" onClick={freshChat} className="w-full rounded-full border border-[var(--rule)] bg-white/80 py-2.5 text-sm font-semibold text-[var(--accent)] backdrop-blur-sm transition hover:border-[var(--accent)] dark:bg-white/5">+ {bn ? 'নতুন চ্যাট' : 'New conversation'}</button>
+              <button type="button" onClick={freshChat} className="w-full rounded-[2px] border border-[var(--rule)] bg-[var(--surface)] py-2.5 text-sm font-semibold text-[var(--accent)] hover:border-[var(--accent)]">+ {bn ? 'নতুন চ্যাট' : 'New conversation'}</button>
             </div>
           </div>
         )}
@@ -235,14 +237,14 @@ export default function AskPanel({ open, onOpenChange, lang, dark = false }: { o
 
         {!msgs.length && !showHistory && (
           <div className="flex gap-2 overflow-x-auto px-4 pb-3 sm:flex-wrap sm:overflow-x-visible sm:px-5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" aria-label={bn ? 'প্রস্তাবিত প্রশ্ন' : 'Suggested questions'}>
-            {samples.map(s => <button key={s} type="button" onClick={() => send(s)} className="shrink-0 whitespace-nowrap rounded-full border border-[var(--rule)] px-3.5 py-1.5 text-[13px] font-medium transition hover:border-[var(--accent)] hover:text-[var(--accent)]">{s}</button>)}
+            {samples.map(s => <button key={s} type="button" onClick={() => send(s)} className="shrink-0 whitespace-nowrap rounded-[2px] border border-[var(--rule)] px-3.5 py-1.5 text-[13px] font-medium hover:border-[var(--accent)] hover:text-[var(--accent)]">{s}</button>)}
           </div>
         )}
 
         <form onSubmit={e => { e.preventDefault(); send(); }} className="border-t border-[var(--rule)] px-3 pt-3 sm:px-4" style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}>
-          <div className="flex items-center gap-2 rounded-full border border-[var(--glass-border)] bg-[var(--pill-surface)] p-1.5 pl-4 shadow-sm focus-within:border-[var(--accent)]">
+          <div className="flex items-center gap-2 rounded-[2px] border border-[var(--rule)] bg-[var(--surface)] p-1.5 pl-4 focus-within:border-[var(--accent)]">
             <input ref={inputRef} value={q} onChange={e => setQ(e.target.value)} placeholder={bn ? 'জিজ্ঞাসা করুন…' : 'Ask anything about Tripura…'} aria-label={bn ? 'প্রশ্ন লিখুন' : 'Type your question'} className="min-w-0 flex-1 bg-transparent text-[15px] outline-none placeholder:text-[var(--muted)]" />
-            <button type="submit" disabled={busy || !q.trim()} aria-label={bn ? 'পাঠান' : 'Send'} className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[var(--accent)] text-[var(--on-accent)] transition hover:bg-[var(--accent-hover)] disabled:opacity-50">
+            <button type="submit" disabled={busy || !q.trim()} aria-label={bn ? 'পাঠান' : 'Send'} className="grid h-10 w-10 shrink-0 place-items-center rounded-[2px] bg-[var(--accent)] text-[var(--on-accent)] hover:bg-[var(--accent-hover)] disabled:opacity-50">
               {busy ? <Loader2 size={17} className="animate-spin" /> : <Send size={17} />}
             </button>
           </div>
@@ -259,8 +261,8 @@ export default function AskPanel({ open, onOpenChange, lang, dark = false }: { o
 export function AskTrigger({ compact = false, label }: { compact?: boolean; label: string }) {
   return (
     <button type="button" onClick={() => requestOpenAsk({})} aria-label={label} title={label}
-      className="fixed bottom-20 right-4 z-[60] inline-flex items-center gap-2 rounded-full bg-[var(--accent)] p-3 text-sm font-semibold text-[var(--on-accent)] shadow-lg shadow-blue-900/25 transition hover:bg-[var(--accent-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] sm:bottom-6 sm:right-6">
-      <MessageCircle size={19} aria-hidden />{compact ? null : <span className="hidden min-[1660px]:inline">{label}</span>}
+      className="ask-trigger fixed bottom-20 right-4 z-[60] inline-flex items-center gap-2 p-3 text-sm font-semibold sm:bottom-6 sm:right-6">
+      <Icon icon={Chat01Icon} size={18} />{compact ? null : <span className="hidden min-[1660px]:inline">{label}</span>}
     </button>
   );
 }

@@ -2,6 +2,7 @@ import { api, siteUrl } from '@/lib/api';
 import { detailPath, newsCategories, publicPages, publicSlug } from '@/lib/seo';
 import { escapeXml, sitemapResponse } from '@/lib/sitemap';
 import { JOB_FILTER_CATEGORIES } from '@/lib/job-categories';
+import { NEWS_SECTIONS } from '@/lib/news-sections';
 
 export const dynamic = 'force-dynamic';
 
@@ -17,6 +18,7 @@ export async function GET() {
   const paths = new Set<string>(publicPages);
   paths.add('/tourism?lang=bn');
   for (const category of newsCategories) paths.add(`/news?category=${category}`);
+  for (const section of NEWS_SECTIONS) paths.add(section.path);
   for (const category of JOB_FILTER_CATEGORIES) paths.add(`/jobs?category=${category.id}`);
 
   for (const [key, section] of sections) {

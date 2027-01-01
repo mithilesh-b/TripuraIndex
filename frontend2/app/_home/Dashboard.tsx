@@ -1,0 +1,67 @@
+'use client';
+
+import {useState,type KeyboardEvent} from 'react';
+import Link from 'next/link';
+import useSWR from 'swr';
+import ArrowRight01Icon from '@hugeicons/core-free-icons/ArrowRight01Icon';
+import BriefcaseBusinessIcon from '@hugeicons/core-free-icons/BriefcaseBusinessIcon';
+import Calendar03Icon from '@hugeicons/core-free-icons/Calendar03Icon';
+import FireIcon from '@hugeicons/core-free-icons/FireIcon';
+import GraduationCapIcon from '@hugeicons/core-free-icons/GraduationCapIcon';
+import LandmarkIcon from '@hugeicons/core-free-icons/LandmarkIcon';
+import LaptopIcon from '@hugeicons/core-free-icons/LaptopIcon';
+import UserMultipleIcon from '@hugeicons/core-free-icons/UserMultipleIcon';
+import {fmtDate} from '@/lib/api';
+import {ApiError,apiFetcher} from '@/lib/swr';
+import Icon from '@/components/Icon';
+import {titleFor,type Item,type SectionProps} from './shared';
+import styles from '../home.module.css';
+
+type Job=Item&{organization?:string;job_type?:string;deadline?:string;vacancies?:number;categories?:string[];notice_type?:string;computed_status?:string};
+const tabs=[['all','All jobs','সব চাকরি'],['tripura-government','Tripura govt','ত্রিপুরা সরকার'],['central-government','Central govt','কেন্দ্রীয় সরকার'],['private','Private & IT','বেসরকারি'],['updates','Admit cards & results','প্রবেশপত্র ও ফলাফল']] as const;
+
+export function JobsPortal({items,lang}:SectionProps<Job>){
+  const [selected,setSelected]=useState<string>('all');
+  const bn=lang==='bn';
+  const showAll=selected==='all';
+  const requestQuery=`category=${encodeURIComponent(selected)}`;
+  // SWR caches each filter key, dedupes repeat requests and retries failures.
+  const remote=useSWR<Job[]>(showAll?null:`/api/home/jobs?${requestQuery}`,async url=>{
+    const rows=await apiFetcher<unknown>(url);
+    if(!Array.isArray(rows))throw new ApiError('Could not load notices.');
+    return rows as Job[];
+  },{keepPreviousData:false});
+  const loading=!showAll&&remote.isLoading;
+  const error=loading||showAll||!remote.error||remote.data?'':(remote.error.message==='The request took too long. Please try again.'?remote.error.message:'Could not load notices. Please try again.');
+  const visible=showAll?items:(Array.isArray(remote.data)?remote.data:[]);
+  function retry(){void remote.mutate();}
+  function moveTab(event:KeyboardEvent<HTMLButtonElement>,index:number){
+    const next=event.key==='ArrowRight'?(index+1)%tabs.length:event.key==='ArrowLeft'?(index+tabs.length-1)%tabs.length:event.key==='Home'?0:event.key==='End'?tabs.length-1:-1;
+    if(next<0)return;event.preventDefault();setSelected(tabs[next][0]);event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('button')[next]?.focus();
+  }
+  return <section aria-labelledby="home-jobs-title">
+    <div className={styles.portalHeading}><h2 id="home-jobs-title">{bn?'ত্রিপুরায় চাকরি':'Jobs in Tripura'}</h2><Link href="/jobs">{bn?'সব বিজ্ঞপ্তি':'All notices'}<Icon icon={ArrowRight01Icon} size={14}/></Link></div>
+    <div role="tablist" aria-label={bn?'নিয়োগের বিভাগ':'Recruitment sectors'} className={styles.tabs}>{tabs.map(([id,en,bnLabel],index)=><button type="button" key={id} role="tab" id={`home-tab-${id}`} aria-controls="home-jobs-panel" aria-selected={selected===id} tabIndex={selected===id?0:-1} onKeyDown={event=>moveTab(event,index)} onClick={()=>setSelected(id)}>{bn?bnLabel:en}</button>)}</div>
+    <div role="tabpanel" id="home-jobs-panel" aria-labelledby={`home-tab-${selected}`} aria-busy={loading}>
+      {loading&&<p role="status" className={styles.empty}>{bn?'বিজ্ঞপ্তি লোড হচ্ছে…':'Loading notices…'}</p>}
+      {error&&<div role="alert" className={styles.empty}>{bn?'বিজ্ঞপ্তি লোড করা যায়নি।':error} <button type="button" onClick={retry} className="underline">{bn?'আবার চেষ্টা করুন':'Retry'}</button></div>}
+      <div className={styles.jobCards}>{visible.slice(0,4).map(job=>{
+        const JobIcon=job.categories?.includes('teaching')?GraduationCapIcon:job.job_type==='private'?LaptopIcon:job.categories?.includes('tripura-government')?LandmarkIcon:BriefcaseBusinessIcon;
+        const update=['result','admit-card'].includes(job.notice_type||'');
+        return <Link href={`/jobs/${job.slug}`} key={job.id} className={styles.jobCard}><span className={styles.jobIcon}><Icon icon={JobIcon} size={18}/></span><h3>{titleFor(job,lang)}</h3><p>{job.organization|| (bn?'মূল বিজ্ঞপ্তি দেখুন':'See official notice')}</p><div className={styles.jobFacts}>
+          {typeof job.vacancies==='number'&&<span><Icon icon={UserMultipleIcon} size={13}/>{new Intl.NumberFormat(bn?'bn-IN':'en-IN').format(job.vacancies)} {bn?'পদ':'posts'}</span>}
+          <span><Icon icon={Calendar03Icon} size={13}/>{update?(job.notice_type==='result'?(bn?'ফলাফল':'Result'):(bn?'প্রবেশপত্র':'Admit card')):job.computed_status==='closed'?(bn?'আবেদন বন্ধ':'Applications closed'):job.deadline?`${bn?'শেষ তারিখ:':'Last date:'} ${fmtDate(job.deadline)}`:(bn?'শেষ তারিখ উল্লেখ নেই':'Deadline not specified')}</span>
+        </div></Link>;
+      })}</div>
+      {!visible.length&&!loading&&!error&&<p className={styles.empty}>{bn?'এই বিভাগে কোনো বিজ্ঞপ্তি পাওয়া যায়নি।':'No notices in this selection yet.'}</p>}
+    </div>
+  </section>;
+}
+export function JobAlerts({items,lang}:SectionProps<{items:Job[];total:number}>){
+  const data=items[0];const bn=lang==='bn';
+  return <section className={`${styles.panel} ${styles.alerts}`} aria-labelledby="job-alerts-title"><h2 id="job-alerts-title" className={styles.alertBadge}><Icon icon={FireIcon} size={15}/>{bn?'চাকরির আপডেট':'Hot job alerts'}</h2>
+    <ul className={styles.alertList}>{(data?.items||[]).slice(0,4).map(job=><li key={job.id}><Link href={`/jobs/${job.slug}`}><h3>{titleFor(job,lang)}</h3></Link>{job.deadline&&<p><span>{bn?'আবেদন চলছে':'Apply now'}</span> · {bn?'শেষ তারিখ:':'Last date:'} {fmtDate(job.deadline)}</p>}</li>)}</ul>
+    {!data?.items?.length&&<p className={styles.empty}>{bn?'এই মুহূর্তে যাচাইকৃত সক্রিয় ত্রিপুরা সরকারি আবেদন নেই।':'No verified active Tripura government applications right now.'}</p>}
+    <Link href="/jobs?category=tripura-government&active=1" className={styles.alertAction}>{bn?'ত্রিপুরা সরকারি চাকরি দেখুন':'View Tripura govt jobs'}{typeof data?.total==='number'&&<span>({new Intl.NumberFormat(bn?'bn-IN':'en-IN').format(data.total)})</span>}<Icon icon={ArrowRight01Icon} size={15}/></Link>
+  </section>;
+}

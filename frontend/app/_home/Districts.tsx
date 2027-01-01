@@ -1,6 +1,9 @@
 import Link from 'next/link';
-import { ChevronRight } from 'lucide-react';
+import ArrowRight01Icon from '@hugeicons/core-free-icons/ArrowRight01Icon';
+import RotateCcwIcon from '@hugeicons/core-free-icons/RotateCcwIcon';
+import Search01Icon from '@hugeicons/core-free-icons/Search01Icon';
 import DistrictMap from '@/components/DistrictMap';
+import Icon from '@/components/Icon';
 import { Heading, type SectionProps } from './shared';
 import { t } from '@/lib/i18n';
 import styles from '../home.module.css';
@@ -22,7 +25,7 @@ export default function Districts({ items: districts, lang }: SectionProps<Distr
     <section>
       <Heading title={t(lang, 'explore')} href="/districts" link={viewAll} />
       <div className="mt-6 grid items-start gap-8 lg:grid-cols-2">
-        <div className="overflow-auto rounded-lg bg-slate-50 p-3 md:p-5 dark:bg-slate-800"><DistrictMap lang={lang} compact /></div>
+        <div className="overflow-auto rounded-lg bg-slate-50 p-3 md:p-5 dark:bg-slate-800"><DistrictMap lang={lang} compact searchIcon={<Icon icon={Search01Icon} size={15} />} resetIcon={<Icon icon={RotateCcwIcon} size={13} />} /></div>
         <div className={styles.rows}>
           {districts.map(district => (
             <Link key={district.id} href={`/districts/${district.slug}`} className="flex items-center justify-between gap-2 py-3">
@@ -33,7 +36,7 @@ export default function Districts({ items: districts, lang }: SectionProps<Distr
               <span className="ml-auto text-right text-[13px] text-[var(--muted)]">
                 {district.news_count} {bn ? 'খবর' : 'news'} · {district.jobs_count} {bn ? 'চাকরি' : 'jobs'}
               </span>
-              <ChevronRight size={16} aria-hidden />
+              <Icon icon={ArrowRight01Icon} size={15} />
             </Link>
           ))}
         </div>

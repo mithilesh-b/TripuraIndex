@@ -6,7 +6,7 @@ import { cookies } from 'next/headers';
 import { ArrowUpRight, CalendarDays, FileText } from 'lucide-react';
 import { OpenAskButton } from '@/components/AskPanel';
 import JobsListing from '@/components/JobsListing';
-import { breadcrumbs, detailPath, noIndex, pageMetadata } from '@/lib/seo';
+import { breadcrumbs, detailPath, faqPage, noIndex, organizationId, pageMetadata, publicationDate, websiteId } from '@/lib/seo';
 import { cache } from 'react';
 import type { Metadata } from 'next';
 export const dynamic = 'force-dynamic';
@@ -49,18 +49,99 @@ export default async function Page({ params, searchParams }: any) {
     [bn ? 'আবেদন শুরু' : 'Application start', fmtDate(j.application_start)], [bn ? 'আবেদনের শেষ তারিখ' : 'Application deadline', fmtDate(j.deadline)],
     [bn ? 'আবেদন ফি' : 'Application fee', j.fee], [bn ? 'অবস্থান' : 'Location', j.location || j.district_slug], [bn ? 'নির্বাচন প্রক্রিয়া' : 'Selection process', j.selection_process],
   ];
+  const pageUrl = `${siteUrl}${path}`;
+  const today = new Date().toISOString().slice(0, 10);
+  const deadlinePassed = Boolean(j.deadline && String(j.deadline).slice(0, 10) < today);
+  const openStatus = !['closed', 'expired'].includes(String(jobStatus)) && j.status !== 'expired' && !deadlinePassed;
+  const datePosted = publicationDate(j.created_at) || publicationDate(j.last_verified_at);
+  const validThrough = j.deadline ? (/T/.test(j.deadline) ? j.deadline : `${j.deadline}T23:59:59+05:30`) : undefined;
+  const quickAnswer = [
+    j.organization ? `${j.organization} has published ${j.title}.` : `${j.title}.`,
+    j.vacancies != null ? `Total vacancies: ${j.vacancies}.` : '',
+    j.qualification && String(j.qualification).length <= 140 ? `Qualification: ${j.qualification}.` : '',
+    j.deadline ? `Application deadline: ${fmtDate(j.deadline)}.` : '',
+    'Confirm eligibility, fees and dates in the official notification before applying.',
+  ].filter(Boolean).join(' ');
+  const faqs: { question: string; answer: string }[] = [];
+  if (!isUpdate) {
+    if (j.vacancies != null) {
+      faqs.push({
+        question: `How many vacancies are announced for ${j.post_name || j.title}?`,
+        answer: `The official notice lists ${j.vacancies} vacancies. Check the official notification for the post-wise break-up.`,
+      });
+    }
+    if (j.deadline) {
+      faqs.push({
+        question: 'What is the last date to apply?',
+        answer: `The application deadline is ${fmtDate(j.deadline)}. Verify any extension or corrigendum in the official notification.`,
+      });
+    }
+    if (j.qualification) {
+      faqs.push({
+        question: 'What qualification is required?',
+        answer: `${j.qualification} Check the official notification for full eligibility and experience requirements.`,
+      });
+    }
+    if (j.salary) {
+      faqs.push({
+        question: 'What is the salary or pay scale?',
+        answer: `${j.salary} as stated in the official notification.`,
+      });
+    }
+    if (j.organization || j.notification_url || j.source_url) {
+      faqs.push({
+        question: 'Where can I read the official notification?',
+        answer: `Use the official notification link on this page${j.organization ? ` from ${j.organization}` : ''} to verify all details before applying.`,
+      });
+    }
+  }
+  const jobPosting = !isUpdate && openStatus && j.organization && datePosted ? {
+    '@context': 'https://schema.org',
+    '@type': 'JobPosting',
+    title: j.post_name || j.title,
+    description: `${quickAnswer} Read the full notice on Tripura Index: ${pageUrl}`,
+    ...(j.advertisement_no ? { identifier: { '@type': 'PropertyValue', name: j.organization, value: j.advertisement_no } } : {}),
+    datePosted,
+    ...(validThrough ? { validThrough } : {}),
+    hiringOrganization: { '@type': 'Organization', name: j.organization },
+    jobLocation: {
+      '@type': 'Place',
+      address: {
+        '@type': 'PostalAddress',
+        ...(j.location ? { streetAddress: j.location } : {}),
+        ...(j.district_slug ? { addressLocality: String(j.district_slug).replaceAll('-', ' ') } : {}),
+        addressRegion: 'Tripura',
+        addressCountry: 'IN',
+      },
+    },
+    applicantLocationRequirements: { '@type': 'Country', name: 'India' },
+    directApply: false,
+    url: pageUrl,
+  } : null;
   return (
     <article className="site-page container-x max-w-4xl py-8 md:py-10">
-      <JsonLd data={{ '@context': 'https://schema.org', '@type': 'WebPage', name: j.title, url: `${siteUrl}${path}`, citation: source || undefined }} />
+      <JsonLd data={{
+        '@context': 'https://schema.org', '@type': 'WebPage', '@id': `${pageUrl}#webpage`,
+        name: j.title, url: pageUrl, inLanguage: bn ? 'bn-IN' : 'en-IN',
+        isPartOf: { '@id': websiteId }, publisher: { '@id': organizationId },
+        dateModified: publicationDate(j.updated_at) || publicationDate(j.last_verified_at) || undefined,
+        ...(source ? { citation: source } : {}),
+      }} />
       <JsonLd data={breadcrumbs([{ name: 'Home', path: '/' }, { name: 'Jobs', path: '/jobs' }, { name: j.title, path }])} />
+      {jobPosting && <JsonLd data={jobPosting} />}
+      {faqs.length > 0 && <JsonLd data={faqPage(faqs)} />}
       <Crumb items={[{ label: bn ? 'হোম' : 'Home', href: '/' }, { label: bn ? 'চাকরি' : 'Jobs', href: '/jobs' }, { label: j.title }]} />
       <p className="ui-eyebrow capitalize">{j.job_type} · {(isUpdate ? j.notice_type : j.computed_status || j.status || '').replaceAll('-', ' ')}</p>
       <h1 className="ui-title mt-3">{bn && j.title_bn ? j.title_bn : j.title}</h1>
       <p className="ui-meta mt-3">
         {j.organization && <span>{j.organization}</span>}
         {j.deadline && <time dateTime={j.deadline} className="font-medium text-[var(--accent)]">{bn ? 'শেষ তারিখ' : 'Deadline'} {fmtDate(j.deadline)}</time>}
-        {j.last_verified_at && <span>{bn ? 'সর্বশেষ যাচাই' : 'Last verified'} {fmtDate(j.last_verified_at)}</span>}
+        {(j.updated_at || j.last_verified_at) && <span>{bn ? 'সর্বশেষ হালনাগাদ' : 'Last updated'} {fmtDate(j.updated_at || j.last_verified_at)}</span>}
       </p>
+      <div className="mt-5 max-w-3xl rounded-[2px] border border-[var(--rule)] border-l-[3px] border-l-[var(--accent)] bg-[var(--surface)] p-4">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--accent)]">{bn ? 'সংক্ষিপ্ত উত্তর' : 'Quick answer'}</p>
+        <p className="mt-1.5 text-sm leading-relaxed">{quickAnswer}</p>
+      </div>
       {!isUpdate && ['closed', 'expired'].includes(jobStatus) && <p className="mt-4 text-sm text-[var(--muted)]">{bn ? 'এই বিজ্ঞপ্তির আবেদনের সময়সীমা শেষ হয়েছে।' : 'The application period for this notice has closed.'}</p>}
       <BnPending item={j} lang={lang} />
       <div className="mt-6 flex flex-wrap gap-2.5">
@@ -84,6 +165,19 @@ export default async function Page({ params, searchParams }: any) {
           {' · '}<OpenAskButton jobSlug={j.slug} label={bn ? 'এই বিজ্ঞপ্তি সম্পর্কে জিজ্ঞাসা করুন' : 'Ask about this notification →'} className="font-medium text-[var(--accent)] hover:underline" />
         </p>
       </section>
+      {faqs.length > 0 && (
+        <section className="mt-10" aria-label={bn ? 'সাধারণ প্রশ্ন' : 'Frequently asked questions'}>
+          <div className="ui-section-title"><h2>{bn ? 'সাধারণ প্রশ্ন' : 'Frequently asked questions'}</h2></div>
+          <div className="ui-rows">
+            {faqs.map(item => (
+              <div key={item.question} className="py-4">
+                <h3 className="text-[15px] font-semibold leading-snug">{item.question}</h3>
+                <p className="mt-1.5 max-w-3xl text-sm leading-relaxed text-[var(--muted)]">{item.answer}</p>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
       {j.updates?.length > 0 && (
         <section className="mt-10" aria-label={bn ? 'আপডেট ইতিহাস' : 'Update history'}>
           <div className="ui-section-title"><h2>{bn ? 'আপডেট ইতিহাস' : 'Update history'}</h2></div>

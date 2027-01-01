@@ -29,7 +29,7 @@ production hosting and provider-side permissions remain separate checks.
 - [x] District dashboards, boundary map and Explore Tripura map.
 - [x] Education, government schemes and events pages/API routes.
 - [x] Search across published content.
-- [x] Email/password authentication, account management and bookmarks; Google/Apple integration code.
+- [x] OAuth-only authentication (Google + Facebook), account management, social account linking and bookmarks; email/password, password reset, email verification and Apple sign-in removed.
 - [x] Admin dashboard, source controls, moderation and manual records.
 - [x] Advertisement submissions, listings, enquiries and event tracking.
 - [x] Ask Tripura Index, streaming answers, bilingual UI and optional AI/translation integration.
@@ -48,16 +48,16 @@ production hosting and provider-side permissions remain separate checks.
 - [x] Connect Neon PostgreSQL and migrate 7,478 rows across 37 tables, including 468 ingested records, with an audit trail for one invalid optional relationship.
 - [x] Integrate Redis public category caching, QStash signed callbacks/outbox/schedule setup, and a bounded opt-in TinyFish adapter. Verify provider credentials and Redis operations.
 - [x] Verify cloud integration regression tests and confirm current and next QStash signing keys match the account.
-- [x] Implement Google sign-in through the provided Neon Auth endpoint, browser-bound one-use callbacks, verified JWT exchange, and password-confirmed linking of existing accounts.
+- [x] Implement Google sign-in through the provided Neon Auth endpoint, browser-bound one-use callbacks, verified JWT exchange, and passwordless linking of existing accounts.
 - [x] Import the owner's exact downloaded Google OAuth credentials; select direct Google authentication, implement its registered frontend callback, durable PKCE/nonce/state handling, verified ID tokens, explicit account linking and cookie-to-token completion. Keep optional Neon mode and existing accounts available.
 - [x] Direct Google release: 89 backend tests, 26 frontend tests and production build pass. Live Google redirect/callback bridge, cancellation, forged-state rejection, protected session exchange and provider signing-key access verified; credential scan found no Google secret in publishable files or browser bundles.
 - [x] Google integration verification: 65 backend tests, frontend production build and all 21 frontend tests pass, plus 17 final focused checks. A browser click on Continue with Google reaches Google's authorization page through Neon; forged callbacks are rejected and existing accounts are preserved.
 
 ## Remaining launch work
 
-- [ ] Configure owner-controlled admin credentials for launch. Environment bootstrap credentials do not reset an existing user's password; use the existing account/reset flow.
+- [ ] Confirm `ADMIN_EMAIL` matches the owner's Google/Facebook email so the admin role is granted on OAuth sign-in.
 - [ ] Complete Google consent with a listed test user; before production, register deployed callback URLs and configure the intended Google audience. The owner's client credentials are configured in the private backend environment; see [Google setup](docs/GOOGLE-AUTH.md).
-- [ ] Configure SMTP and verify password-reset and email-verification delivery.
+- [ ] Add Facebook app credentials (`FACEBOOK_CLIENT_ID`, `FACEBOOK_CLIENT_SECRET`, `FACEBOOK_CALLBACK_URL`) and register the production callback as a Valid OAuth Redirect URI in the Facebook app, then verify a live Facebook sign-in.
 - [ ] Supply the public HTTPS backend origin, sync QStash schedules, and verify a real cloud callback after deployment. Inngest credentials are only needed if choosing Inngest instead.
 - [ ] Enable TinyFish extraction permissions/billing: account reads authenticate, but the live run endpoint currently returns 403.
 - [ ] Obtain a publisher-approved feed/API for tripurajobportal.com (browser verification currently blocks collection); jobstripura.com currently serves an empty landing redirect and needs a usable source URL/feed.
@@ -69,7 +69,6 @@ production hosting and provider-side permissions remain separate checks.
 
 ## Optional follow-ups
 
-- [ ] Configure and verify Apple sign-in if it will be offered at launch.
 - [ ] Implement web push delivery; the current implementation stores subscriptions/preferences.
 - [ ] Add a payment gateway if advertisement plans need online payment; current verification is manual.
 - [ ] Configure analytics and search-engine verification tokens if needed.

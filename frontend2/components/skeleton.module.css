@@ -1,0 +1,18 @@
+.block {
+  position: relative;
+  overflow: hidden;
+  border-radius: 2px;
+  background: #e3e6e0;
+  animation: pulse 1.6s ease-in-out infinite;
+}
+:global(.dark) .block { background: #1f2724; }
+.map { position: relative; overflow: hidden; border-radius: 2px; background: var(--surface-soft); border: 1px solid var(--rule); }
+.mapShape { position: absolute; inset: 10% 27%; border-radius: 46% 42% 48% 38%; transform: rotate(19deg); background: #dfe3dc; opacity: .75; }
+:global(.dark) .mapShape { background: #26302b; }
+.bengali { display: none; }
+:global(html[lang='bn']) .bengali { display: inline; }
+:global(html[lang='bn']) .english { display: none; }
+@keyframes pulse { 50% { opacity: .55; } }
+.imagePending { background: #e3e6e0; }
+:global(.dark) .imagePending { background: #1f2724; }
+@media (prefers-reduced-motion: reduce) { .block { animation: none; } }

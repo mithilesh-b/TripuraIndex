@@ -22,7 +22,7 @@ export default function ExploreMap({lang='en'}:{lang?:string}){
     map=L.map(ref.current).setView([23.9,91.9],8); mapRef.current=map;
     L.tileLayer(process.env.NEXT_PUBLIC_MAP_TILE_URL||'https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap contributors'}).addTo(map);
     // District boundaries (verified GeoJSON)
-     const layer=L.geoJSON(gj,{style:{color:'#0071E3',weight:2,fillColor:'#0071E3',fillOpacity:0.08}}).addTo(map);
+     const layer=L.geoJSON(gj,{style:{color:'#b7361f',weight:2,fillColor:'#b7361f',fillOpacity:0.06}}).addTo(map);
      layer.eachLayer((ly:any)=>{ ly.on('click',()=>{ const s=ly.feature.properties.slug; setPanel({kind:'district',slug:s,name:ly.feature.properties.name}); }); ly.bindTooltip(ly.feature.properties.name); });
      layersRef.current.boundaries=layer;
    const mk=(kind:string,color:string,html:(x:any)=>string)=>{
@@ -33,9 +33,9 @@ export default function ExploreMap({lang='en'}:{lang?:string}){
     layersRef.current[kind]=g; if(on[kind]) g.addTo(map);
    };
    mk('news','#1D1D1F',(x:any)=>`<b>${x.title}</b><br/><a href="/news/${x.slug}">Read</a>`);
-   mk('jobs','#0071E3',(x:any)=>`<b>${x.title}</b><br/>${x.organization||''} · Deadline ${x.deadline||'Not specified'}`);
-   mk('advertisements','#D97706',(x:any)=>`<b>Sponsored:</b> ${x.title}`);
-   mk('events','#7C3AED',(x:any)=>`<b>${x.title}</b><br/>${x.venue||''}`);
+   mk('jobs','#b7361f',(x:any)=>`<b>${x.title}</b><br/>${x.organization||''} · Deadline ${x.deadline||'Not specified'}`);
+   mk('advertisements','#7a5a2e',(x:any)=>`<b>Sponsored:</b> ${x.title}`);
+   mk('events','#365f79',(x:any)=>`<b>${x.title}</b><br/>${x.venue||''}`);
    setMapReady(true);
   } catch {if(active){setMapError(true);setMapReady(false);map?.remove();map=undefined;mapRef.current=null;layersRef.current={}}} finally {clearTimeout(timeout)} })();
   return ()=>{active=false;clearTimeout(timeout);controller.abort();map?.remove();if(mapRef.current===map){mapRef.current=null;layersRef.current={}}};
@@ -54,7 +54,7 @@ export default function ExploreMap({lang='en'}:{lang?:string}){
     {resource.error||mapError?<div className="absolute inset-0 z-[500] grid place-content-center gap-4 bg-[var(--surface-soft)] p-6 text-center" role="alert"><p>{isBn?'মানচিত্র লোড করা যায়নি। আবার চেষ্টা করুন।':'Could not load the map. Please try again.'}</p><button onClick={()=>{if(resource.error) resource.reload();else setAttempt(value=>value+1)}} className="text-sm font-medium text-[var(--accent)] underline">{isBn?'আবার চেষ্টা করুন':'Retry'}</button></div>:(!mapReady||resource.loading)&&<LoadingRegion label={isBn?'ত্রিপুরা মানচিত্র লোড হচ্ছে…':'Loading Tripura explore map…'} className="absolute inset-0 z-[500] [&>div]:h-full"><MapCanvasPlaceholder className="h-full !rounded-none !border-0" /></LoadingRegion>}
    </div>
    <p className="text-xs text-[var(--muted)] mt-2">© OpenStreetMap contributors · {data?.note||''}</p>
-   <div className="flex flex-wrap gap-3 text-xs mt-1"><span>⬤ {isBn?'খবর (জেলা কেন্দ্র)':'News (district centroid)'}</span><span className="text-[var(--accent)]">⬤ {isBn?'চাকরি':'Jobs'}</span><span className="text-amber-600">⬤ {isBn?'স্পনসরড বিজ্ঞাপন':'Sponsored ads'}</span><span className="text-violet-600">⬤ {isBn?'অনুষ্ঠান':'Events'}</span></div>
+   <div className="flex flex-wrap gap-3 text-xs mt-1"><span>⬤ {isBn?'খবর (জেলা কেন্দ্র)':'News (district centroid)'}</span><span className="text-[var(--accent)]">⬤ {isBn?'চাকরি':'Jobs'}</span><span className="text-[#7a5a2e]">⬤ {isBn?'স্পনসরড বিজ্ঞাপন':'Sponsored ads'}</span><span className="text-[#365f79]">⬤ {isBn?'অনুষ্ঠান':'Events'}</span></div>
   </div>
   <aside className="rounded-lg border border-line bg-white dark:border-slate-700 dark:bg-[#0E2633] p-5 h-fit lg:sticky lg:top-24 max-lg:fixed max-lg:inset-x-3 max-lg:bottom-16 max-lg:z-40 max-lg:max-h-[38vh] max-lg:overflow-auto" aria-live="polite">
    {!panel&&<><h2 className="font-semibold">{isBn?'একটি জেলা বা মার্কার নির্বাচন করুন':'Select a district or marker'}</h2><p className="text-sm text-[var(--muted)] mt-2">{isBn?'বাউন্ডারি বা রঙিন বিন্দুতে ক্লিক করলে বিস্তারিত এখানে দেখাবে।':'Click a boundary or coloured dot for details here.'}</p></>}

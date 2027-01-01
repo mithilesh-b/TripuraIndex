@@ -1,50 +1,24 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
-import { getToken } from './auth';
+import { ApiError, useApi } from './swr';
 
-type Result<T> = { key: string; data: T | null; error: string; status: number };
-
-/** Cancel superseded requests and never let an older response replace newer filters. */
+/**
+ * SWR-backed data loader used by client views.
+ * Preserves the existing loading/error/status/reload contract while gaining
+ * request deduplication, shared caching, focus/reconnect revalidation and retries.
+ */
 export function useRemoteData<T>(url: string, authenticated = false) {
-  const [attempt, setAttempt] = useState(0);
-  const key = `${url}\n${attempt}`;
-  const [result, setResult] = useState<Result<T>>({ key: '', data: null, error: '', status: 0 });
-  const reload = useCallback(() => setAttempt(value => value + 1), []);
+  const { data, error, isLoading, isValidating, mutate } = useApi<T>(url, { authenticated });
+  const loading = !error && isLoading && data === undefined;
+  const status = error instanceof ApiError ? error.status : error ? 0 : data !== undefined ? 200 : 0;
 
-  useEffect(() => {
-    const controller = new AbortController();
-    let active = true;
-    let status = 0;
-    const timeout = setTimeout(() => {
-      if (!active) return;
-      active = false;
-      controller.abort();
-      setResult({ key, data: null, error: 'The request took too long. Please try again.', status: 0 });
-    }, 20000);
-
-    async function load() {
-      try {
-        const token = authenticated ? getToken() : null;
-        const response = await fetch(url, {
-          signal: controller.signal,
-          credentials: authenticated ? 'include' : 'same-origin',
-          headers: token ? { Authorization: `Bearer ${token}` } : undefined,
-        });
-        status = response.status;
-        if (!response.ok) throw new Error('Could not load content. Please try again.');
-        const data = await response.json();
-        if (active) setResult({ key, data, error: '', status });
-      } catch (error) {
-        if (active) setResult({ key, data: null, error: error instanceof Error ? error.message : 'Could not load content. Please try again.', status });
-      } finally {
-        clearTimeout(timeout);
-      }
-    }
-    load();
-    return () => { active = false; clearTimeout(timeout); controller.abort(); };
-  }, [url, authenticated, key]);
-
-  const loading = result.key !== key;
-  return { data: loading ? null : result.data, error: loading ? '' : result.error, status: loading ? 0 : result.status, loading, reload };
+  return {
+    data: data ?? null,
+    error: loading ? '' : error ? (error instanceof Error && error.message ? error.message : 'Could not load content. Please try again.') : '',
+    status: loading ? 0 : status,
+    loading,
+    reload: () => { void mutate(); },
+    mutate,
+    isValidating,
+  };
 }
