@@ -1,20 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "services": {
-    "admin": {
-      "root": "admin",
-      "framework": "vite",
-      "rewrites": [
-        {
-          "source": "/admin",
-          "destination": "/admin/index.html"
-        },
-        {
-          "source": "/admin/(.*)",
-          "destination": "/admin/index.html"
-        }
-      ]
-    },
     "backend": {
       "root": "backend",
       "framework": "fastapi",
@@ -74,34 +60,6 @@
       "source": "/api/auth/callback/(.*)",
       "destination": {
         "service": "frontend"
-      }
-    },
-    {
-      "source": "/admin",
-      "has": [
-        {
-          "type": "host",
-          "value": {
-            "suf": ".vercel.app"
-          }
-        }
-      ],
-      "destination": {
-        "service": "admin"
-      }
-    },
-    {
-      "source": "/admin/(.*)",
-      "has": [
-        {
-          "type": "host",
-          "value": {
-            "suf": ".vercel.app"
-          }
-        }
-      ],
-      "destination": {
-        "service": "admin"
       }
     },
     {
