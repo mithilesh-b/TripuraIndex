@@ -12,7 +12,9 @@ import '@fontsource/noto-serif-bengali/600.css';
 import '@fontsource-variable/instrument-sans/wght.css';
 import './globals.css';
 import Chrome from '@/components/Chrome';
+import AnalyticsTracker from '@/components/AnalyticsTracker';
 import SWRProvider from '@/components/SWRProvider';
+import { Suspense } from 'react';
 import { cookies, headers } from 'next/headers';
 import type { Metadata } from 'next';
 import { siteUrl } from '@/lib/api';
@@ -46,7 +48,10 @@ export default async function Root({ children }: { children: React.ReactNode }) 
     <html lang={lang} className={dark ? 'dark' : undefined}>
       <body>
         <JsonLd data={siteGraph()} />
-        <SWRProvider><Chrome lang={lang} initialDark={dark}>{children}</Chrome></SWRProvider>
+        <SWRProvider>
+          <Chrome lang={lang} initialDark={dark}>{children}</Chrome>
+          <Suspense fallback={null}><AnalyticsTracker /></Suspense>
+        </SWRProvider>
       </body>
     </html>
   );

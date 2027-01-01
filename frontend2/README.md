@@ -26,3 +26,7 @@ npm test
 Run the build before the tests. The tests start an isolated API fixture and exercise the production server.
 
 The repository's existing Docker Compose service still points to `../frontend`. To try this version in Docker, use `frontend2/Dockerfile` as the frontend build context.
+
+## Audience analytics
+
+`components/AnalyticsTracker.tsx` sends one lightweight first-party pageview beacon to `POST {NEXT_PUBLIC_API_URL}/api/analytics/collect` on public navigation. It stores only a random visitor ID (`localStorage` key `ti_vid`) and a 30-minute session ID (`sessionStorage` key `ti_sid`), sends external referrer host and UTM parameters, and skips visitors sending DNT/GPC. Admin, API, auth and asset paths are not tracked. Set `NEXT_PUBLIC_ANALYTICS_ENABLED=false` to disable the beacon. Privacy details are published at `/privacy`; aggregate reports appear in the standalone admin app.

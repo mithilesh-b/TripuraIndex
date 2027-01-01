@@ -12,17 +12,19 @@ class RateLimit:
         path = scope.get("path", "")
         is_auth = path.startswith((
             "/api/auth/google", "/api/auth/facebook",
-            "/api/auth/neon/", "/api/auth/session",
+            "/api/auth/neon/", "/api/auth/session", "/api/auth/admin/",
         ))
+        is_analytics = path == "/api/analytics/collect"
         if scope.get("type") == "http" and (
-            path.startswith(("/api/ask", "/api/recruitment")) or is_auth
+            path.startswith(("/api/ask", "/api/recruitment")) or is_auth or is_analytics
         ):
             ip = (scope.get("client") or ("?", 0))[0]
             now = time.time()
             lst = [t for t in self.hits[(ip, path)] if now - t < 60]
             lst.append(now)
             self.hits[(ip, path)] = lst
-            if len(lst) > (10 if is_auth else 30):
+            limit = 10 if is_auth else 120 if is_analytics else 30
+            if len(lst) > limit:
                 async def send_limited(body, send):
                     await send({
                         "type": "http.response.start",

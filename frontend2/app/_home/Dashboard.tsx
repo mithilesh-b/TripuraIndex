@@ -13,23 +13,18 @@ import LaptopIcon from '@hugeicons/core-free-icons/LaptopIcon';
 import UserMultipleIcon from '@hugeicons/core-free-icons/UserMultipleIcon';
 import {fmtDate} from '@/lib/api';
 import {ApiError,apiFetcher} from '@/lib/swr';
-import {useRemoteData} from '@/lib/useRemoteData';
 import Icon from '@/components/Icon';
 import {titleFor,type Item,type SectionProps} from './shared';
 import styles from '../home.module.css';
 
 type Job=Item&{organization?:string;job_type?:string;deadline?:string;vacancies?:number;categories?:string[];notice_type?:string;computed_status?:string};
-type District = {slug:string;name:string;name_bn?:string};
-const tabs=[['all','All jobs','সব চাকরি'],['tripura-government','Tripura govt','ত্রিপুরা সরকার'],['central-government','Central govt','কেন্দ্রীয় সরকার'],['private','Private & IT','বেসরকারি'],['district','District-wise','জেলা অনুযায়ী'],['updates','Admit cards & results','প্রবেশপত্র ও ফলাফল']] as const;
+const tabs=[['all','All jobs','সব চাকরি'],['tripura-government','Tripura govt','ত্রিপুরা সরকার'],['central-government','Central govt','কেন্দ্রীয় সরকার'],['private','Private & IT','বেসরকারি'],['updates','Admit cards & results','প্রবেশপত্র ও ফলাফল']] as const;
 
 export function JobsPortal({items,lang}:SectionProps<Job>){
   const [selected,setSelected]=useState<string>('all');
-  const [district,setDistrict]=useState('');
   const bn=lang==='bn';
-  const directory=useRemoteData<District[]>('/api/home/districts');
-  const districts=Array.isArray(directory.data)?directory.data:[];
-  const showAll=selected==='all'||(selected==='district'&&!district);
-  const requestQuery=selected==='district'?`district=${encodeURIComponent(district)}`:`category=${encodeURIComponent(selected)}`;
+  const showAll=selected==='all';
+  const requestQuery=`category=${encodeURIComponent(selected)}`;
   // SWR caches each filter key, dedupes repeat requests and retries failures.
   const remote=useSWR<Job[]>(showAll?null:`/api/home/jobs?${requestQuery}`,async url=>{
     const rows=await apiFetcher<unknown>(url);
@@ -39,7 +34,6 @@ export function JobsPortal({items,lang}:SectionProps<Job>){
   const loading=!showAll&&remote.isLoading;
   const error=loading||showAll||!remote.error||remote.data?'':(remote.error.message==='The request took too long. Please try again.'?remote.error.message:'Could not load notices. Please try again.');
   const visible=showAll?items:(Array.isArray(remote.data)?remote.data:[]);
-  const query=showAll?'':selected==='district'?`?district=${encodeURIComponent(district)}`:selected==='updates'?'?category=results':`?category=${selected}`;
   function retry(){void remote.mutate();}
   function moveTab(event:KeyboardEvent<HTMLButtonElement>,index:number){
     const next=event.key==='ArrowRight'?(index+1)%tabs.length:event.key==='ArrowLeft'?(index+tabs.length-1)%tabs.length:event.key==='Home'?0:event.key==='End'?tabs.length-1:-1;
@@ -48,16 +42,6 @@ export function JobsPortal({items,lang}:SectionProps<Job>){
   return <section aria-labelledby="home-jobs-title">
     <div className={styles.portalHeading}><h2 id="home-jobs-title">{bn?'ত্রিপুরায় চাকরি':'Jobs in Tripura'}</h2><Link href="/jobs">{bn?'সব বিজ্ঞপ্তি':'All notices'}<Icon icon={ArrowRight01Icon} size={14}/></Link></div>
     <div role="tablist" aria-label={bn?'নিয়োগের বিভাগ':'Recruitment sectors'} className={styles.tabs}>{tabs.map(([id,en,bnLabel],index)=><button type="button" key={id} role="tab" id={`home-tab-${id}`} aria-controls="home-jobs-panel" aria-selected={selected===id} tabIndex={selected===id?0:-1} onKeyDown={event=>moveTab(event,index)} onClick={()=>setSelected(id)}>{bn?bnLabel:en}</button>)}</div>
-    {selected==='district'&&<div className={styles.districtFilter}>
-      <label htmlFor="home-job-district">{bn?'জেলা বাছুন':'Select district'}</label>
-      <select id="home-job-district" value={district} onChange={event=>setDistrict(event.target.value)} className="input" disabled={!districts.length}>
-        <option value="">{directory.loading?(bn?'জেলার তালিকা লোড হচ্ছে…':'Loading districts…'):(bn?'সব জেলা':'All districts')}</option>
-        {districts.map(option=><option key={option.slug} value={option.slug}>{bn&&option.name_bn?option.name_bn:option.name}</option>)}
-      </select>
-      {directory.error&&<span role="status">{bn?'জেলার তালিকা লোড হয়নি।':'Couldn’t load districts.'}{' '}
-        <button type="button" onClick={directory.reload} className="underline">{bn?'আবার চেষ্টা করুন':'Retry'}</button>
-      </span>}
-    </div>}
     <div role="tabpanel" id="home-jobs-panel" aria-labelledby={`home-tab-${selected}`} aria-busy={loading}>
       {loading&&<p role="status" className={styles.empty}>{bn?'বিজ্ঞপ্তি লোড হচ্ছে…':'Loading notices…'}</p>}
       {error&&<div role="alert" className={styles.empty}>{bn?'বিজ্ঞপ্তি লোড করা যায়নি।':error} <button type="button" onClick={retry} className="underline">{bn?'আবার চেষ্টা করুন':'Retry'}</button></div>}
@@ -71,7 +55,6 @@ export function JobsPortal({items,lang}:SectionProps<Job>){
       })}</div>
       {!visible.length&&!loading&&!error&&<p className={styles.empty}>{bn?'এই বিভাগে কোনো বিজ্ঞপ্তি পাওয়া যায়নি।':'No notices in this selection yet.'}</p>}
     </div>
-    <p className={styles.portalNote}><Link href={`/jobs${query}#job-listings`}>{selected==='updates'?(bn?'ফলাফল দেখুন':'Browse results'):(bn?'সম্পূর্ণ তালিকা দেখুন':'Browse the full list')} <Icon icon={ArrowRight01Icon} size={12}/></Link>{selected==='updates'&&<> · <Link href="/jobs?category=admit-cards">{bn?'প্রবেশপত্র':'Admit cards'}</Link></>}</p>
   </section>;
 }
 export function JobAlerts({items,lang}:SectionProps<{items:Job[];total:number}>){

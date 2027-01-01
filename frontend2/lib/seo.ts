@@ -7,7 +7,7 @@ export const publicPages = [
   '/jobs', '/jobs/tripura-government', '/jobs/tripura-private', '/jobs/central-government',
   '/jobs/government', '/jobs/private', '/jobs/apprenticeships',
   '/recruitment-calendar', '/districts', '/tourism', '/explore-tripura', '/education',
-  '/schemes', '/advertisements', '/advertise', '/editorial-policy', '/photo-credits',
+  '/schemes', '/advertisements', '/advertise', '/editorial-policy', '/photo-credits', '/privacy',
 ] as const;
 
 export const contactEmail = process.env.NEXT_PUBLIC_CONTACT_EMAIL || 'contact@tripuraindex.in';

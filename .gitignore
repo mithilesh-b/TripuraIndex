@@ -12,6 +12,11 @@ frontend2/.env.local
 frontend2/*.tsbuildinfo
 **/__pycache__
 .tools/
+admin/node_modules/
+admin/dist/
+admin/*.tsbuildinfo
+admin/.env.local
+test_tripura.db
 .venv/
 .pytest_cache/
 backend/.pytest_cache/

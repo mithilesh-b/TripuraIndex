@@ -1,11 +1,17 @@
 """OAuth and session routes."""
 from fastapi import APIRouter, Cookie, Depends, Request
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from ..controllers import auth as auth_controller
 from ..database import get_db
 
 router = APIRouter()
+
+
+class AdminLoginPayload(BaseModel):
+    email: str = Field(min_length=3, max_length=320)
+    password: str = Field(min_length=1, max_length=256)
 
 
 def _google_exchange(code, verifier, redirect_uri):
@@ -33,6 +39,11 @@ def auth_diagnostics(request: Request, db: Session = Depends(get_db)):
 @router.post("/api/auth/logout")
 def logout():
     return auth_controller.logout()
+
+
+@router.post("/api/auth/admin/login")
+def admin_login(payload: AdminLoginPayload, db: Session = Depends(get_db)):
+    return auth_controller.admin_password_login(db, payload.model_dump())
 
 
 @router.post("/api/auth/google")

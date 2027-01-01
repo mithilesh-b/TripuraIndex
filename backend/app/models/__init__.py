@@ -8,6 +8,7 @@ from .jobs import JobDistrict, Job, RecruitmentEvent, JobUpdate, OfficialDocumen
 from .ads import Advertiser, Ad, AdEvent
 from .content import Education, Scheme, TouristSpot, EventItem
 from .ai import AiConversation, AiMessage
+from .analytics import AnalyticsEvent
 
 __all__ = [
     "Base", "now", "uid",
@@ -45,4 +46,5 @@ __all__ = [
     "EventItem",
     "AiConversation",
     "AiMessage",
+    "AnalyticsEvent",
 ]

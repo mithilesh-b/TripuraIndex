@@ -145,6 +145,7 @@ export default function Chrome({ lang, initialDark = false, children }: { lang: 
               <li><Link href="/photo-credits">{bn ? 'ছবির উৎস ও লাইসেন্স' : 'Photo credits & licenses'}</Link></li>
               <li><button type="button" onClick={() => setAskOpen(true)} className="site-footer__link-btn">{t(lang, 'ask')}</button></li>
               <li><Link href="/advertisements">{t(lang, 'advertise')}</Link></li>
+              <li><Link href="/privacy">{bn ? 'গোপনীয়তা ও বিশ্লেষণ' : 'Privacy & analytics'}</Link></li>
             </ul>
           </div>
           <div>

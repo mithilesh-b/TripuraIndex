@@ -1161,7 +1161,8 @@
   background: var(--home-surface);
 }
 
-.panel.alerts {
+.panel.alerts,
+.panel.eventsPanel {
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -1247,6 +1248,191 @@
 .home .alertAction:hover {
   background: var(--home-accent-strong);
   color: var(--home-surface) !important;
+}
+
+/* ---------- Sidebar: live events & festivals ---------- */
+
+.eventNow {
+  margin-bottom: 4px;
+  padding: 12px 13px;
+  border: 1px solid var(--home-line);
+  border-left: 3px solid var(--home-accent);
+  border-radius: 2px;
+  background: var(--home-surface-2);
+}
+
+.eventNowStatus {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  color: var(--home-accent);
+  font-family: var(--font-home-ui);
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: .09em;
+  text-transform: uppercase;
+}
+
+.eventNowTitle {
+  margin: 5px 0 0;
+  font-family: var(--font-home-display);
+  font-size: 1.1rem;
+  font-weight: 500;
+  line-height: 1.25;
+}
+
+.eventNowTitle a {
+  color: var(--home-ink);
+}
+
+.eventNowTitle a:hover {
+  color: var(--home-accent);
+}
+
+.eventNowDates {
+  margin: 3px 0 0;
+  color: var(--home-muted);
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.eventNext {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 9px;
+  padding-top: 9px;
+  border-top: 1px solid var(--home-line);
+}
+
+.eventNext span {
+  color: var(--home-accent);
+  font-family: var(--font-home-ui);
+  font-size: 9.5px;
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+}
+
+.eventNext strong {
+  color: var(--home-ink);
+  font-family: var(--font-home-ui);
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.eventNext small {
+  color: var(--home-muted);
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.eventList {
+  flex: 1;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.eventList li {
+  padding: 11px 0;
+  border-bottom: 1px solid var(--home-line);
+}
+
+.eventList li:last-child {
+  padding-bottom: 4px;
+  border-bottom: 0;
+}
+
+.eventMetaRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 3px;
+}
+
+.eventDate {
+  color: var(--home-accent);
+  font-family: var(--font-home-ui);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: .07em;
+  text-transform: uppercase;
+}
+
+.eventKind {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--home-muted);
+  font-family: var(--font-home-ui);
+  font-size: 9.5px;
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+
+.eventKind span[role="img"] {
+  transform: scale(.7);
+}
+
+.eventTitle {
+  margin: 0;
+  font-family: var(--font-home-ui);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.eventTitle a {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  color: var(--home-ink);
+}
+
+.eventTitle a:hover {
+  color: var(--home-accent);
+}
+
+.eventTitle svg {
+  flex: none;
+  align-self: center;
+}
+
+.eventMeta {
+  margin: 3px 0 0;
+  color: var(--home-muted);
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.skEventNow {
+  padding: 12px 13px;
+  border: 1px solid var(--home-line);
+  border-left: 3px solid var(--home-accent);
+  border-radius: 2px;
+  background: var(--home-surface-2);
+}
+
+.skEventList {
+  flex: 1;
+}
+
+.skEventItem {
+  padding: 11px 0;
+  border-bottom: 1px solid var(--home-line);
+}
+
+.skEventItem:last-child {
+  border-bottom: 0;
 }
 
 /* ---------- Inline banner advertisement ---------- */
@@ -1511,88 +1697,11 @@
   color: var(--home-muted);
 }
 
-.portalNote {
-  margin-top: 14px;
-  color: var(--home-muted);
-  font-size: 11.5px;
-  line-height: 1.65;
-}
-
-.portalNote a {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  color: var(--home-accent);
-  font-weight: 600;
-  text-decoration: underline;
-  text-decoration-color: transparent;
-  text-underline-offset: 3px;
-}
-
-.home .portalNote a:hover {
-  text-decoration-color: currentColor;
-}
-
-.districtFilter {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
-  margin: 0 0 14px;
-  font-size: 12px;
-}
-
-.districtFilter select {
-  max-width: 220px;
-  border-radius: 2px !important;
-  font-size: 12px;
-}
-
 .empty {
   padding: 18px 0;
   color: var(--home-muted);
   font-size: 13px;
   line-height: 1.75;
-}
-
-.trendingRow {
-  margin-top: auto;
-  padding-top: 14px;
-  border-top: 1px solid var(--home-line);
-  gap: 6px 8px;
-}
-
-.trendingRow > span {
-  color: var(--home-ink);
-  font-family: var(--font-home-ui);
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: .08em;
-  text-transform: uppercase;
-}
-
-.trendingRow > span svg {
-  color: var(--home-accent);
-}
-
-.home .trendingRow a {
-  padding: 5px 9px !important;
-  border: 1px solid var(--home-line) !important;
-  border-radius: 2px !important;
-  background: transparent !important;
-  color: var(--home-ink) !important;
-  font-size: 11px !important;
-  font-weight: 500 !important;
-}
-
-.home .trendingRow a:hover {
-  border-color: var(--home-accent) !important;
-  background: transparent !important;
-  color: var(--home-accent) !important;
-}
-
-.trendingRow a svg {
-  color: var(--home-accent) !important;
 }
 
 /* Sidebar */

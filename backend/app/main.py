@@ -30,8 +30,8 @@ from .utils.google_auth import (
 from .utils.facebook_auth import configured as facebook_configured
 from .utils.neon_auth import configured as neon_auth_configured
 from .controllers import (
-    accounts as accounts_controller, admin as admin_controller, ask as ask_controller,
-    auth as auth_controller, public as public_controller,
+    accounts as accounts_controller, admin as admin_controller, analytics as analytics_controller,
+    ask as ask_controller, auth as auth_controller, public as public_controller,
 )
 from .ingestion.engine import IngestionService
 from .ingestion.cloud import CloudIntegration
@@ -42,6 +42,8 @@ from .routes.ask import router as ask_router
 from .routes.auth import router as auth_router
 from .routes.accounts import router as accounts_router
 from .routes.admin import make_router as admin_router
+from .routes.admin_content import make_router as admin_content_router
+from .routes.analytics import router as analytics_router
 
 ingestion = IngestionService(SessionLocal)
 inngest_integration = CloudIntegration(ingestion)
@@ -52,7 +54,12 @@ def ingestion_maintenance():
     try:
         expired = admin_controller.expire_jobs_db(d)
         calendar = sync_calendar_all(d)
-        return {"expired": expired, "calendar": calendar}
+        try:
+            analytics_cleaned = analytics_controller.purge_old(d)
+        except Exception:
+            d.rollback()
+            analytics_cleaned = {"deleted": 0}
+        return {"expired": expired, "calendar": calendar, "analytics": analytics_cleaned}
     finally:
         d.close()
 
@@ -102,18 +109,43 @@ async def lifespan(app):
 
 
 app = FastAPI(title="Tripura Index API", version="2.0.0", lifespan=lifespan)
+
+
+def _cors_origins():
+    configured = [
+        item.strip()
+        for item in os.getenv("CORS_ORIGINS", "http://localhost:3000").split(",")
+        if item.strip()
+    ]
+    extra = [
+        "http://localhost:3000", "http://127.0.0.1:3000",
+        "http://localhost:3010", "http://127.0.0.1:3010",
+        "http://localhost:3020", "http://127.0.0.1:3020",
+        os.getenv("ADMIN_URL", "http://localhost:3020").strip().rstrip("/"),
+    ]
+    seen = set()
+    origins = []
+    for origin in configured + extra:
+        if origin and origin not in seen:
+            seen.add(origin)
+            origins.append(origin)
+    return origins
+
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=os.getenv("CORS_ORIGINS", "http://localhost:3000").split(","),
+    allow_origins=_cors_origins(),
     allow_credentials=True, allow_methods=["*"], allow_headers=["*"],
 )
 app.add_middleware(RateLimit)
 
 app.include_router(public_router)
+app.include_router(analytics_router)
 app.include_router(ask_router)
 app.include_router(accounts_router)
 app.include_router(auth_router)
 app.include_router(admin_router(ingestion, inngest_integration))
+app.include_router(admin_content_router())
 app.include_router(ingestion_router(ingestion, inngest_integration, auth_controller.admin_user))
 app.include_router(neon_auth_router(
     auth_controller.neon_google, get_db, auth_controller.current_user,

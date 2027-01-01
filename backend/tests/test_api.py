@@ -227,6 +227,34 @@ def test_oauth_flows_and_sessions(monkeypatch):
   assert c.get("/api/me").status_code==401
 
 
+def test_admin_oauth_completion_redirects_to_admin_app(monkeypatch):
+ import app.main as main_module
+ from urllib.parse import urlsplit,parse_qs
+ monkeypatch.setenv("GOOGLE_CLIENT_ID","test-client.apps.googleusercontent.com"); monkeypatch.setenv("GOOGLE_CLIENT_SECRET","test-secret")
+ monkeypatch.setenv('GOOGLE_CALLBACK_URL','http://localhost:3000/api/auth/callback/google')
+ monkeypatch.setenv('GOOGLE_AUTH_MODE','direct')
+ monkeypatch.setenv('FRONTEND_URL','http://localhost:3000')
+ monkeypatch.setenv('ADMIN_URL','http://localhost:3020')
+ monkeypatch.setattr(main_module,"_google_exchange",lambda code,verifier,redir: {"id_token":"unused.fake.token"})
+ c=TestClient(app)
+ with c:
+  start=c.get("/api/auth/google/login",params={"next":"/admin"},follow_redirects=False); assert start.status_code==303
+  query=parse_qs(urlsplit(start.headers['location']).query); st=query['state'][0]; nonce=query['nonce'][0]
+  monkeypatch.setattr(main_module,"_google_verify",lambda t: {"sub":"adminflow","email":"adminflow@test.in","name":"Admin Flow","email_verified":True,"nonce":nonce})
+  cb=c.get("/api/auth/google/callback",params={"code":"fake","state":st},follow_redirects=False)
+  assert cb.status_code==303
+  assert cb.headers['location']=='http://localhost:3020/auth/complete?next=%2Fadmin', cb.headers['location']
+  assert 'ti_session=' in cb.headers.get('set-cookie','')
+  session=c.post('/api/auth/session',json={}); assert session.status_code==200 and session.json()['user']['email']=='adminflow@test.in'
+  # Non-admin destinations keep the public frontend completion URL.
+  start2=c.get("/api/auth/google/login",params={"next":"/account"},follow_redirects=False)
+  query2=parse_qs(urlsplit(start2.headers['location']).query); st2=query2['state'][0]; nonce2=query2['nonce'][0]
+  monkeypatch.setattr(main_module,"_google_verify",lambda t: {"sub":"adminflow","email":"adminflow@test.in","name":"Admin Flow","email_verified":True,"nonce":nonce2})
+  cb2=c.get("/api/auth/google/callback",params={"code":"fake","state":st2},follow_redirects=False)
+  assert cb2.status_code==303 and cb2.headers['location']=='http://localhost:3000/auth/complete?next=%2Faccount'
+  assert c.request("DELETE","/api/auth/account",json={}).status_code==200
+
+
 def test_ask_conversational():
  # Seed one published vacancy so the jobs template has something to compose (removed afterwards)
  from app.main import SessionLocal

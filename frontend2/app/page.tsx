@@ -2,8 +2,6 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { cookies } from "next/headers";
 import ArrowRight01Icon from "@hugeicons/core-free-icons/ArrowRight01Icon";
-import FireIcon from "@hugeicons/core-free-icons/FireIcon";
-import FlashIcon from "@hugeicons/core-free-icons/FlashIcon";
 import { api } from "@/lib/api";
 import { pageMetadata } from "@/lib/seo";
 import { t } from "@/lib/i18n";
@@ -12,8 +10,8 @@ import DiscoverTripura from "./_home/DiscoverTripura";
 import LeadCarousel from "./_home/LeadCarousel";
 import BannerAd, { type BannerAdItem } from "./_home/BannerAd";
 import LazySection from "./_home/LazySection";
-import { BannerAdSkeleton, LeadStorySkeleton, LatestReportsSkeleton, NationalNewsSkeleton, NorthEastNewsSkeleton, SidebarSkeleton } from "./_home/HomeSkeletons";
-import JobTrending from "@/components/JobTrending";
+import { BannerAdSkeleton, LeadStorySkeleton, LatestReportsSkeleton, NationalNewsSkeleton, NorthEastNewsSkeleton, SidebarEventsSkeleton, SidebarSkeleton } from "./_home/HomeSkeletons";
+import SidebarEvents from "./_home/SidebarEvents";
 import ContentRefresh from "@/components/ContentRefresh";
 import NewsPhoto from "@/components/NewsPhoto";
 import { Byline, titleFor, type Story } from "./_home/shared";
@@ -288,14 +286,6 @@ export default async function Home() {
             </Suspense>
             <div className={`${styles.panel} ${styles.jobColumn}`}>
               <LazySection section="jobs" lang={lang} label={t(lang, "jobs")} />
-              <JobTrending
-                lang={lang}
-                className={styles.trendingRow}
-                icons={{
-                  flame: <Icon icon={FireIcon} size={15} />,
-                  zap: <Icon icon={FlashIcon} size={12} />,
-                }}
-              />
             </div>
           </div>
           <aside className={styles.portalLeft} aria-label={bn ? "শীর্ষ, উত্তর পূর্বাঞ্চল ও জাতীয় খবর" : "Top news, North East news and national news"}>
@@ -338,6 +328,9 @@ export default async function Home() {
                 label={bn ? "চাকরির আপডেট" : "Hot job alerts"}
               />
             </div>
+            <Suspense fallback={<SidebarEventsSkeleton bn={bn} />}>
+              <SidebarEvents bn={bn} />
+            </Suspense>
           </aside>
         </div>
         <div className={styles.categoriesWrap}>
