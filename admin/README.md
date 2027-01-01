@@ -33,7 +33,7 @@ Optional build-time overrides:
   ..\.venv\Scripts\python.exe scripts\set_admin_password.py --email admin@example.com
   ```
   The script hashes the password with PBKDF2-HMAC-SHA256 before storing it; never put a plaintext password in the repository.
-- Google OAuth remains available as a fallback on the admin login screen when configured (`/api/auth/google/login?next=/admin`).
+- Admin sign-in currently uses email + password only; Google OAuth is not shown on the admin login screen.
 - The backend stores the session in an HttpOnly `ti_session` cookie. The SPA calls `POST /api/auth/session` with `credentials: 'include'` and never reads or stores a token; no token is placed in a URL.
 - Login attempts are rate-limited per IP (10/minute) and failed logins return a generic error.
 - Every `/api/admin/*` endpoint enforces the `admin` role server-side (401 anonymous, 403 non-admin). The SPA shows an access-denied screen for signed-in non-admin users.

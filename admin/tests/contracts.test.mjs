@@ -74,7 +74,7 @@ test('admin sign-in supports email/password and remains gated on the admin role'
   assert.match(sourceText, /type="password"/);
   assert.match(sourceText, /autoComplete="current-password"/);
   assert.match(sourceText, /role === 'admin'/);
-  assert.match(sourceText, /\/api\/auth\/google\/login\?next=/);
+  assert.doesNotMatch(sourceText, /Continue with Google|\/api\/auth\/google\/login\?next=/);
 });
 
 test('every sidebar section renders a page', () => {
