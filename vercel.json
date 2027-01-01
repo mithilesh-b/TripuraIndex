@@ -51,6 +51,18 @@
   },
   "rewrites": [
     {
+      "source": "/(.*)",
+      "has": [
+        {
+          "type": "host",
+          "value": "api.tripuraindex.in"
+        }
+      ],
+      "destination": {
+        "service": "backend"
+      }
+    },
+    {
       "source": "/api/home/(.*)",
       "destination": {
         "service": "frontend"
