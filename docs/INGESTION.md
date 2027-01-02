@@ -38,7 +38,7 @@ Set-Location backend
 & '../.venv/Scripts/python.exe' -m app.ingestion status
 ```
 
-If the environment was created with uv and has no pip, use `uv pip install --python .venv/Scripts/python.exe -r backend/requirements.txt` from the root instead. The CLI loads `backend/.env`; run it from `backend/` to keep relative SQLite paths consistent.
+If the environment was created with uv and has no pip, use `uv pip install --python .venv/Scripts/python.exe -r backend/requirements.txt` from the root instead. The CLI loads `backend/.env` (PostgreSQL `DATABASE_URL` required); run it from `backend/` as shown above.
 
 `bootstrap` registers sources and queues due resources; `enqueue` queues due resources; `work` drains ready tasks; `status` prints counts. `--source tripuracareer.in` restricts enqueueing to one source. `--force` also queues known documents now. `--run` drains ready tasks after enqueueing, including already queued work from other sources. Retry tasks wait until `available_at`, so run the worker again or keep the local scheduler running.
 
@@ -117,9 +117,9 @@ All endpoints below require an authenticated admin session/token. The existing p
 
 ## Database and operations
 
-The application uses the configured `DATABASE_URL`; SQLite and PostgreSQL are supported by the ingestion transaction strategy. Additive `ingestion_*` tables are created at startup with the existing metadata. Back up the database before deploying and grant schema creation privileges for the first startup, or apply the generated SQLAlchemy DDL through your deployment process. SQLite uses short immediate write transactions with a 30-second timeout. For multiple backend replicas or larger volume, use PostgreSQL with the same shared database for every worker.
+Runtime requires a PostgreSQL `DATABASE_URL` (Neon or another managed Postgres); only the automated test suite uses an isolated SQLite file. Additive `ingestion_*` tables are created at startup with the existing metadata. Back up the database before deploying and grant schema creation privileges for the first startup, or apply the generated SQLAlchemy DDL through your deployment process. Use the same shared PostgreSQL database for every backend worker or serverless instance.
 
-Docker now defaults to `/app/backend-data/tripura_index.db` on the named persistent volume. If an older container wrote `/app/tripura_index.db`, copy/back up that file before replacing the container; changing the URL does not migrate an old database automatically. Setting an explicit relative DATABASE_URL in a root `.env` overrides the persistent default, so use the absolute container path or PostgreSQL there.
+Docker Compose requires `DATABASE_URL` to be set to PostgreSQL (it no longer mounts a SQLite data volume). If an older local container wrote `/app/tripura_index.db`, migrate or back up that file before replacing the container; changing the URL does not migrate old data automatically.
 
 The Docker backend runs as UID 10001. An existing database volume must be writable by that user. Optional Chromium is installed in `/ms-playwright`, readable by the application user; its sandbox remains enabled.
 

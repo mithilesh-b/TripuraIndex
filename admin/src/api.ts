@@ -1,10 +1,8 @@
-// In production the admin app calls its own origin so session cookies stay first-party.
-// On the Vercel admin deployment, /api/* is proxied to api.tripuraindex.in by admin/vercel.json.
+// In production the admin app calls its own origin: the root vercel.json routes
+// /api/* to the backend service, so the HttpOnly session cookie stays first-party.
+// Local dev calls the backend directly on http://localhost:8000 (same site, different port).
 const configuredApi = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
-const isVercelHost = typeof window !== 'undefined' && window.location.hostname.endsWith('.vercel.app');
-export const API_BASE = isVercelHost
-  ? ''
-  : configuredApi || (import.meta.env.DEV ? 'http://localhost:8000' : '');
+export const API_BASE = import.meta.env.DEV ? configuredApi || 'http://localhost:8000' : '';
 
 export class ApiError extends Error {
   status: number;

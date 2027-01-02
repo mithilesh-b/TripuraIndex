@@ -74,8 +74,9 @@ def dispatch_ingestion(background_tasks, ingestion, inngest_integration):
     if os.getenv("INGESTION_LOCAL_WORKER", "false").lower() == "true":
         background_tasks.add_task(ingestion.run_pending, 100, 2)
         return {"mode": "local_background"}
+    from ..utils.runtime import scheduler_enabled
     return {
-        "mode": "local_scheduler" if os.getenv("ENABLE_SCHEDULER", "true").lower() == "true" else "waiting_for_configuration"
+        "mode": "local_scheduler" if scheduler_enabled() else "waiting_for_configuration"
     }
 
 

@@ -38,7 +38,7 @@ Browser / Frontend (Next.js)
 └─────────────────────────────────────────────────────────────┘
         │
         ▼
-  SQLite (local) or PostgreSQL/Neon (production)
+  PostgreSQL/Neon (runtime; tests use an isolated SQLite file)
         │
         ├─ optional Upstash Redis cache (public category counts)
         └─ optional cloud workers (Inngest / QStash) + local scheduler
@@ -112,7 +112,7 @@ sequenceDiagram
 
 ### Database session & serialisation
 
-- `database.py` reads `DATABASE_URL` (loads `backend/.env` if unset), normalises `postgres://` → `postgresql://`, creates the SQLAlchemy engine with pooling/keepalive settings, and exposes `SessionLocal` and the `get_db()` dependency.
+- `database.py` reads `DATABASE_URL` (loads `backend/.env` if unset; the variable is required), normalises `postgres://` → `postgresql://`, rejects SQLite outside the `ENVIRONMENT=test` automated test suite, creates the SQLAlchemy engine with pooling/keepalive settings, and exposes `SessionLocal` and the `get_db()` dependency.
 - Controllers use `db.query(...)` / `db.get(...)` and commit on writes.
 - `ser(obj)` in `utils/helpers.py` converts ORM columns to a JSON-safe dict (dates/datetimes → ISO strings).
 - Public advertisement serialisation (`_public_ad`) additionally joins the advertiser to expose only public `business_name` and `website` — contact email/phone are not included.
@@ -348,7 +348,7 @@ Typical flow:
 
 | Variable | Purpose |
 |---|---|
-| `DATABASE_URL` | SQLite path (default `sqlite:///./tripura_index.db`) or PostgreSQL/Neon URL |
+| `DATABASE_URL` | Required PostgreSQL/Neon URL (no runtime SQLite default; tests use isolated SQLite) |
 | `JWT_SECRET` | HS256 signing key (must be strong/long in production) |
 | `ENVIRONMENT` | `production` enables guards and disables diagnostics |
 | `FRONTEND_URL` / `NEXT_PUBLIC_SITE_URL` | Redirect target base for OAuth |

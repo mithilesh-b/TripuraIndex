@@ -1,22 +1,24 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "services": {
+    "admin": {
+      "root": "admin",
+      "framework": "vite",
+      "rewrites": [
+        {
+          "source": "/admin",
+          "destination": "/admin/index.html"
+        },
+        {
+          "source": "/admin/((?!assets/).*)",
+          "destination": "/admin/index.html"
+        }
+      ]
+    },
     "backend": {
       "root": "backend",
       "framework": "fastapi",
       "entrypoint": "app.main:app"
-    },
-    "frontend": {
-      "root": "frontend",
-      "framework": "nextjs",
-      "bindings": [
-        {
-          "type": "service",
-          "service": "backend",
-          "format": "url",
-          "env": "BACKEND_URL"
-        }
-      ]
     },
     "frontend2": {
       "root": "frontend2",
@@ -45,21 +47,33 @@
       }
     },
     {
+      "source": "/admin",
+      "destination": {
+        "service": "admin"
+      }
+    },
+    {
+      "source": "/admin/(.*)",
+      "destination": {
+        "service": "admin"
+      }
+    },
+    {
       "source": "/api/home/(.*)",
       "destination": {
-        "service": "frontend"
+        "service": "frontend2"
       }
     },
     {
       "source": "/api/news-image/(.*)",
       "destination": {
-        "service": "frontend"
+        "service": "frontend2"
       }
     },
     {
       "source": "/api/auth/callback/(.*)",
       "destination": {
-        "service": "frontend"
+        "service": "frontend2"
       }
     },
     {
@@ -71,7 +85,7 @@
     {
       "source": "/(.*)",
       "destination": {
-        "service": "frontend"
+        "service": "frontend2"
       }
     }
   ]

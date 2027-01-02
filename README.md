@@ -34,11 +34,11 @@ Keep `NEXT_DIST_DIR` unset for normal development and production builds. Run onl
 one development server per output folder.
 
 Login as admin → `/admin`: monitor automatic collection, queue source refreshes, retry failures, moderate records, sync the calendar and run the translation pipeline.
-The full editorial admin panel lives in `admin/` (Vite + React, `http://localhost:3020`):
+The full editorial admin panel lives in `admin/` (Vite + React, `http://localhost:3020` locally; built under `/admin/` for Vercel):
 ```powershell
-cd admin; npm install; npm run dev   # or: npm run build; npm run preview
+cd admin; npm install; npm run dev   # or: npm run build; npm run preview  # preview at /admin/
 ```
-It supports admin email/password sign-in (create or reset an account with `backend/scripts/set_admin_password.py --email ...`) and Google OAuth as a fallback; set `ADMIN_URL` in `backend/.env` to the admin app origin (`http://localhost:3020` locally) so OAuth completes back in the admin app. See [admin/README.md](admin/README.md).
+It supports admin email/password sign-in (create or reset an account with `backend/scripts/set_admin_password.py --email ...`) and Google OAuth as a fallback; set `ADMIN_URL` in `backend/.env` to `http://localhost:3020` locally or `https://tripuraindex.in/admin` in production so OAuth completes back in the admin app. See [admin/README.md](admin/README.md).
 Docker: `docker compose up --build`.
 
 ## v2 features
@@ -60,7 +60,7 @@ Docker: `docker compose up --build`.
 The eleven requested news/recruitment domains are registered for incremental public collection every two hours. Publisher news is metadata plus validated, credited featured images stored locally; article prose is not copied. Official notices and PDFs supply recruitment facts. The database queue retains retries, source validators, duplicate identities, observations and change history. Neon PostgreSQL is now the configured primary database. Redis caches public category counts. QStash can orchestrate signed cloud jobs after its public backend URL is configured; Inngest remains an alternative. The local scheduler continues while cloud callbacks are unconfigured. TinyFish is an optional source adapter; current provider extraction access returns 403. See [cloud setup and verification](docs/CLOUD-INTEGRATIONS.md) and [ingestion behavior](docs/INGESTION.md).
 
 ## Env (see `.env.example` — never commit secrets)
-`DATABASE_URL` (SQLite dev / Supabase Postgres prod), `JWT_SECRET`, `ADMIN_EMAIL`, `GOOGLE_CLIENT_ID/SECRET/CALLBACK_URL`, `FACEBOOK_CLIENT_ID/SECRET/CALLBACK_URL`, `AI_API_KEY/AI_BASE_URL/AI_MODEL` (optional), `ENABLE_SCHEDULER`, `NEXT_PUBLIC_API_URL/API_INTERNAL_URL/NEXT_PUBLIC_SITE_URL`, first-party analytics (`NEXT_PUBLIC_ANALYTICS_ENABLED`, `ANALYTICS_HASH_SALT`, `ANALYTICS_RETENTION_DAYS`, `ANALYTICS_TIMEZONE_OFFSET_MINUTES`, `ANALYTICS_TRUST_PROXY`, optional `GEOIP_DB_PATH`), Search-Console tokens (optional).
+`DATABASE_URL` (PostgreSQL required for runtime, e.g. Neon; tests use an isolated SQLite file), `JWT_SECRET`, `ADMIN_EMAIL`, `ADMIN_URL`, `GOOGLE_CLIENT_ID/SECRET/CALLBACK_URL`, `FACEBOOK_CLIENT_ID/SECRET/CALLBACK_URL`, `AI_API_KEY/AI_BASE_URL/AI_MODEL` (optional), `ENABLE_SCHEDULER`, `NEXT_PUBLIC_API_URL/API_INTERNAL_URL/NEXT_PUBLIC_SITE_URL`, first-party analytics (`NEXT_PUBLIC_ANALYTICS_ENABLED`, `ANALYTICS_HASH_SALT`, `ANALYTICS_RETENTION_DAYS`, `ANALYTICS_TIMEZONE_OFFSET_MINUTES`, `ANALYTICS_TRUST_PROXY`, optional `GEOIP_DB_PATH`), Search-Console tokens (optional).
 
 ## Backend layout
 `backend/app/` uses layers so routes stay thin and business logic is easy to find:
@@ -82,4 +82,9 @@ The public site is OAuth-only — there is no public email/password registration
 All accounts are **free**; browsing/news/jobs/calendar/districts never require sign-in.
 
 ## Deployment
-Frontend/backend deploy independently (Dockerfiles). Set Postgres `DATABASE_URL`, secrets, site URL; enable scheduler or external cron (collectors, expiry daily); submit the main and news sitemaps to Search Console/Bing; HTTPS at edge. Backups: Supabase PITR or DB volume snapshot. Lighthouse: run against production build (`npx lighthouse https://tripuraindex.in`) — not executed in the dev sandbox (no Chrome available); first-load JS ≈102kB max route in build output.
+The root `vercel.json` defines one Vercel Services project with three services:
+- `frontend2` (Next.js) is public at `/` and calls the backend via the runtime `BACKEND_URL` service binding for server-side requests.
+- `backend` (FastAPI, entrypoint `app.main:app`) serves `/api/*`, plus `api.tripuraindex.in/*` when that host is routed to the project.
+- `admin` (Vite SPA) is public at `/admin` and `/admin/*`; production browser calls to `/api/*` stay same-origin.
+
+Set the Vercel environment for `backend`: PostgreSQL `DATABASE_URL`, `JWT_SECRET`, `ENVIRONMENT=production`, `FRONTEND_URL=https://tripuraindex.in`, `ADMIN_URL=https://tripuraindex.in/admin`, `CORS_ORIGINS`, OAuth callback URLs, and `ENABLE_SCHEDULER=false` (serverless cannot run the in-process APScheduler; use QStash/Inngest or external cron for collection). Do not set `NEXT_PUBLIC_API_URL` for the production frontend build: browser requests use same-origin `/api/*`, and server code uses the `BACKEND_URL` binding. Apply schema migrations or let the first startup create tables, then submit the main and news sitemaps to Search Console/Bing; HTTPS at edge. Backups: Neon/Supabase PITR or DB snapshots. Lighthouse: run against production build (`npx lighthouse https://tripuraindex.in`) - not executed in the dev sandbox (no Chrome available); first-load JS ≈102kB max route in build output.

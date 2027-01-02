@@ -1,9 +1,9 @@
 """Create or update an admin account with an email/password sign-in.
 
-Run with the same DATABASE_URL as the API. For the local SQLite database:
+Run with the same PostgreSQL DATABASE_URL as the API (loaded from backend/.env
+when DATABASE_URL is not already set):
 
     cd backend
-    $env:DATABASE_URL = "sqlite:///./tripura_index.db"
     ..\\.venv\\Scripts\\python.exe scripts\\set_admin_password.py --email admin@example.com
 
 The password is prompted for unless --password is supplied, hashed with
