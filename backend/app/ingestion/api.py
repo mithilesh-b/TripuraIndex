@@ -50,7 +50,8 @@ def make_router(service, integration, admin_dependency):
         if os.getenv("INGESTION_LOCAL_WORKER", "false").lower() == "true":
             background_tasks.add_task(service.run_pending, 50, 2)
             return {"published": 0, "mode": "local_background"}
-        return {"published": 0, "mode": "local_scheduler" if os.getenv("ENABLE_SCHEDULER", "true").lower() == "true" else "waiting_for_configuration"}
+        from ..utils.runtime import scheduler_enabled
+        return {"published": 0, "mode": "local_scheduler" if scheduler_enabled() else "waiting_for_configuration"}
 
     @router.get("/status")
     def status(request: Request, db=Depends(db_session)):

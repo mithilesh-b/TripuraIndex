@@ -13,9 +13,19 @@ if "DATABASE_URL" not in os.environ:
 from sqlalchemy import create_engine, inspect, text
 from sqlalchemy.orm import sessionmaker
 
-DB_URL = os.getenv("DATABASE_URL", "sqlite:///./tripura_index.db")
+DB_URL = (os.getenv("DATABASE_URL") or "").strip()
+if not DB_URL:
+    raise RuntimeError(
+        "DATABASE_URL is required. Configure a PostgreSQL connection string "
+        "(for example Neon) in backend/.env or the deployment environment."
+    )
 if DB_URL.startswith("postgres://"):
     DB_URL = DB_URL.replace("postgres://", "postgresql://", 1)
+if DB_URL.startswith("sqlite") and os.getenv("ENVIRONMENT", "").strip().lower() not in ("test", "testing"):
+    raise RuntimeError(
+        "SQLite is supported only for the automated test suite. "
+        "Set DATABASE_URL to a PostgreSQL connection string for local and deployed runtime."
+    )
 
 engine = create_engine(
     DB_URL,

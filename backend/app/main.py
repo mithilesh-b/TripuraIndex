@@ -18,6 +18,7 @@ from . import models as M
 from .database import DB_URL, SessionLocal, _add_columns, engine, get_db
 from .utils.cache import cache
 from .utils.middleware import RateLimit
+from .utils.runtime import scheduler_enabled
 from .utils.collectors import sync_calendar_all
 from .utils.seed import seed
 from .utils.helpers import (
@@ -82,7 +83,7 @@ async def lifespan(app):
         db.close()
     ingestion.seed_sources()
     sch = None
-    if os.getenv("ENABLE_SCHEDULER", "true").lower() == "true" and inngest_integration.client is None:
+    if scheduler_enabled() and inngest_integration.client is None:
         try:
             from apscheduler.schedulers.background import BackgroundScheduler
             sch = BackgroundScheduler()
@@ -111,9 +112,21 @@ async def lifespan(app):
 app = FastAPI(title="Tripura Index API", version="2.0.0", lifespan=lifespan)
 
 
+def _origin(value):
+    """Normalize a configured URL (possibly with a /admin path) to its CORS origin."""
+    from urllib.parse import urlsplit
+    value = (value or "").strip().rstrip("/")
+    if not value:
+        return ""
+    parts = urlsplit(value)
+    if parts.scheme and parts.netloc:
+        return f"{parts.scheme}://{parts.netloc}"
+    return value
+
+
 def _cors_origins():
     configured = [
-        item.strip()
+        _origin(item)
         for item in os.getenv("CORS_ORIGINS", "http://localhost:3000").split(",")
         if item.strip()
     ]
@@ -121,7 +134,7 @@ def _cors_origins():
         "http://localhost:3000", "http://127.0.0.1:3000",
         "http://localhost:3010", "http://127.0.0.1:3010",
         "http://localhost:3020", "http://127.0.0.1:3020",
-        os.getenv("ADMIN_URL", "http://localhost:3020").strip().rstrip("/"),
+        _origin(os.getenv("ADMIN_URL", "http://localhost:3020")),
     ]
     seen = set()
     origins = []

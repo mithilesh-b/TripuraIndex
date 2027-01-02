@@ -34,7 +34,7 @@ class RedisCache:
     def key(self, name):
         # Separate local, test and production databases without placing a DSN or
         # password in Redis key names. No user/session data is cached here.
-        namespace = fingerprint(os.getenv('DATABASE_URL', 'sqlite-local'))[:16]
+        namespace = fingerprint(os.getenv('DATABASE_URL', 'unconfigured'))[:16]
         return f'tripura:{namespace}:{name}'
 
     def get_json(self, name):

@@ -4,7 +4,11 @@ import { NextRequest, NextResponse } from 'next/server';
 // backend receives its own HttpOnly browser-binding cookie.
 export const dynamic = 'force-dynamic';
 export function GET(request: NextRequest) {
-  const base = (process.env.NEXT_PUBLIC_API_URL || (process.env.NODE_ENV === 'development' ? 'http://localhost:8000' : '')).replace(/\/+$/, '');
+  // In production stay same-origin so /api/* reaches the backend through the
+  // root Vercel Services rewrite and the session cookie is first-party.
+  const base = process.env.NODE_ENV === 'development'
+    ? (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000').replace(/\/+$/, '')
+    : '';
   const target = new URL(base + '/api/auth/google/callback', request.url);
   for (const key of ['code', 'state', 'error']) {
     const value = request.nextUrl.searchParams.get(key);
